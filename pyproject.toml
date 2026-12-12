@@ -38,6 +38,7 @@ dependencies = [
     "rapidfuzz>=3.0.0",
     "playwright>=1.40.0",
     "opencv-python>=4.8.0",
+    "fonttools>=4.0.0",
 ]
 name = "XutheringWavesUID"
 version = "1.0.0"
