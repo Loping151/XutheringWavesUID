@@ -31,11 +31,15 @@ def waves_font_back_origin(size: int) -> ImageFont.FreeTypeFont:
 # 构建字体 cmap 集合，用于快速判断字符是否需要 fallback
 _waves_cmap: Set[int] = set()
 _emoji_cmap: Set[int] = set()
+_font_cmap_cache: Dict[Tuple[str, int], Set[int]] = {}
 try:
     from fontTools.ttLib import TTFont
 
-    _waves_cmap = set(TTFont(str(FONT_ORIGIN_PATH)).getBestCmap().keys())
-    _emoji_cmap = set(TTFont(str(EMOJI_ORIGIN_PATH)).getBestCmap().keys())
+    def _read_font_cmap(path: str, index: int = 0) -> Set[int]:
+        return set(TTFont(path, fontNumber=index).getBestCmap().keys())
+
+    _waves_cmap = _read_font_cmap(str(FONT_ORIGIN_PATH))
+    _emoji_cmap = _read_font_cmap(str(EMOJI_ORIGIN_PATH))
 except ImportError:
     import logging
 
@@ -50,6 +54,26 @@ except ImportError:
     )
 except Exception:
     pass
+
+
+def _get_font_cmap(font: ImageFont.FreeTypeFont) -> Set[int]:
+    """读取字体对象实际覆盖的字符集（不同主字体的 cmap 不同，不能混用）。"""
+    path = getattr(font, "path", None)
+    if not path:
+        return set()
+    index = getattr(font, "index", 0) or 0
+    key = (str(path), index)
+    if key not in _font_cmap_cache:
+        try:
+            from fontTools.ttLib import TTFont
+
+            _font_cmap_cache[key] = set(
+                TTFont(str(path), fontNumber=index).getBestCmap().keys()
+            )
+        except Exception:
+            _font_cmap_cache[key] = set()
+    return _font_cmap_cache[key]
+
 
 # fallback 字体缓存 (按 size 缓存)
 _font_back_cache: Dict[int, ImageFont.FreeTypeFont] = {}
@@ -71,10 +95,13 @@ def get_fallback_font(font: ImageFont.FreeTypeFont) -> ImageFont.FreeTypeFont:
     return _get_font_back(font.size)
 
 
-def _need_fallback(text: str) -> bool:
+def _need_fallback(text: str, font: Optional[ImageFont.FreeTypeFont] = None) -> bool:
     """快速判断文本是否包含主字体缺失的字符"""
+    cmap = _get_font_cmap(font) if font is not None else _waves_cmap
+    if not cmap:
+        return False
     for char in text:
-        if ord(char) not in _waves_cmap:
+        if ord(char) not in cmap:
             return True
     return False
 
@@ -280,7 +307,8 @@ def draw_text_with_fallback(
             max_width = max(max_width, w)
         return max_width
 
-    if not _waves_cmap or not text or not _need_fallback(text):
+    font_cmap = _get_font_cmap(font) if font is not None else _waves_cmap
+    if not font_cmap or not text or not _need_fallback(text, font):
         draw.text(xy, text, fill=fill, font=font, anchor=anchor, **kwargs)
         return font.getlength(text) if font else 0
 
@@ -292,7 +320,7 @@ def draw_text_with_fallback(
     seg = ""
     seg_font = font
     for char in text:
-        f = font if ord(char) in _waves_cmap else fallback_font
+        f = font if ord(char) in font_cmap else fallback_font
         if f is seg_font:
             seg += char
         else:
