@@ -942,3 +942,8 @@ def _compose_pic_with_ring(pic: Image.Image) -> Image.Image:
     paste_masked_avatar(img, pic, mask_pic, 160, (20, 20))
 
     return img
+
+
+from core_kuro.api import config as kuro_config
+
+kuro_config.stamina = _draw_stamina_img

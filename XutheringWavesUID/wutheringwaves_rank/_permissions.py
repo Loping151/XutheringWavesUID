@@ -7,6 +7,7 @@ import asyncio
 from typing import Dict, List, Optional, Tuple
 
 from ..utils.database.models import WavesBind, WavesUser, WavesUserActivity
+from core_kuro.api import KuroConfig
 from ..wutheringwaves_config import WutheringWavesConfig
 
 
@@ -40,7 +41,7 @@ async def filter_active_group_users(
     bot_self_id: Optional[str] = None,
 ) -> List[WavesBind]:
     """筛掉超过 ActiveUserDays 天没有活动记录的用户。"""
-    active_days = WutheringWavesConfig.get_config("ActiveUserDays").data
+    active_days = KuroConfig.get_config("ActiveUserDays").data
     if not users or not active_days:
         return users
 

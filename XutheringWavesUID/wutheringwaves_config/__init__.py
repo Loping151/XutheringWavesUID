@@ -3,7 +3,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
 from .set_config import set_waves_user_value
-from .wutheringwaves_config import WutheringWavesConfig, ShowConfig
+from .wutheringwaves_config import WutheringWavesConfig, ShowConfig as ShowConfig
 from ..utils.constants import WAVES_GAME_ID
 from ..utils.database.models import WavesBind, WavesLangSettings, WavesUser
 from ..utils.util import get_hide_uid_pref, hide_uid

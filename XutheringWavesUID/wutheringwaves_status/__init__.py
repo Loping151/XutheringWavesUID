@@ -2,7 +2,7 @@ from gsuid_core.status.plugin_status import register_status
 
 from ..utils.image import get_ICON
 from ..utils.database.models import WavesBind, WavesUser
-from ..wutheringwaves_config import WutheringWavesConfig
+from core_kuro.api import KuroConfig
 
 
 async def get_user_num():
@@ -17,7 +17,7 @@ async def get_add_num():
 
 
 async def get_active_user_num():
-    active_days = WutheringWavesConfig.get_config("ActiveUserDays").data
+    active_days = KuroConfig.get_config("ActiveUserDays").data
     count = await WavesUser.get_active_user_count(active_days)
     return count
 

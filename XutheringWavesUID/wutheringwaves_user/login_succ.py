@@ -69,3 +69,8 @@ async def login_success_msg(
         text = "[鸣潮] 登录失败，请稍后重试\n"
 
     return await bot.send((" " if at_sender else "") + text, at_sender=at_sender)
+
+
+from core_kuro.api import config as kuro_config
+
+kuro_config.success = login_success_msg

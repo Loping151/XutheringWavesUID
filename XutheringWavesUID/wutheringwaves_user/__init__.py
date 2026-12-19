@@ -15,6 +15,7 @@ from ..utils.button import WavesButton
 from ..utils.constants import WAVES_GAME_ID
 from ..utils.database.models import WavesBind, WavesUser, WavesStaminaRecord
 from ..utils.database.waves_user_activity import WavesUserActivity
+from core_kuro.api import KuroConfig
 from ..wutheringwaves_config import PREFIX, WutheringWavesConfig
 from .login_succ import login_success_msg
 
@@ -27,15 +28,7 @@ waves_del_all_invalid_ck = SV("鸣潮删除无效token", priority=1, pm=1)
 waves_refresh_bind = SV("waves刷新绑定", priority=5)
 
 
-def get_ck_and_devcode(text: str, split_str: str = ",") -> tuple[str, str]:
-    ck, devcode = "", ""
-    try:
-        parts = text.split(split_str, maxsplit=1)
-        ck = parts[0].strip()
-        devcode = parts[1].strip() if len(parts) > 1 else ""
-    except ValueError:
-        pass
-    return ck, devcode
+from core_kuro.api import get_ck_and_devcode
 
 
 msg_notify = [
@@ -83,7 +76,7 @@ async def send_waves_add_ck_msg(bot: Bot, ev: Event):
         )
 
     if not ck:
-        from .add_token_web import add_token_web
+        from core_kuro.api import add_token_web
 
         return await add_token_web(bot, ev)
 
@@ -191,7 +184,7 @@ async def waves_delete_inactive_group_members(bot: Bot, ev: Event):
     if not binds:
         return await bot.send(f"[鸣潮] 群【{ev.group_id}】暂无绑定记录")
 
-    active_days = WutheringWavesConfig.get_config("ActiveUserDays").data
+    active_days = KuroConfig.get_config("ActiveUserDays").data
     threshold_time = int(time.time()) - (active_days * 24 * 60 * 60)
     bot_self_id = ev.bot_self_id or ""
 

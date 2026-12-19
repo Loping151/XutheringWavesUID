@@ -26,6 +26,8 @@
 
 自定义权重：[权重站](https://www.loping151.site/)，上传、订阅玩家自制的声骸评分权重，bot 内直接生效。
 
+依赖 [core_kuro](https://github.com/Loping151/core_kuro)。旧版升级时会尝试自动补装一次，页面地址和自定义页面已迁移到 `data/core_kuro/`。新安装请先在插件目录执行 `git clone https://github.com/Loping151/core_kuro.git`。
+
 安装：参考 [gsuid_core](https://github.com/Genshin-bots/gsuid_core) 安装插件的一般方式
 ```
 # 直接clone到插件目录：
