@@ -295,24 +295,17 @@ async def reload_all_modules():
 
 
 async def notify_master_and_restart(reason: str = "构建文件已更新，正在重启..."):
-    from gsuid_core.subscribe import gs_subscribe
+    from ..._bootstrap import notify_masters
+    from ...wutheringwaves_config import WutheringWavesConfig
     from gsuid_core.buildin_plugins.core_command.core_restart.restart import (
         restart_genshinuid,
     )
 
-    try:
-        subs = await gs_subscribe.get_subscribe("联系主人")
-    except Exception as e:
-        subs = None
-        logger.warning(f"[鸣潮·资源下载] 获取主人订阅失败: {e}")
+    if WutheringWavesConfig.get_config("BuildUpdateRestart").data != "自动重启":
+        await notify_masters(
+            "[鸣潮] 构建文件已更新，重启核心后生效。可在插件配置中设为自动重启。"
+        )
+        return
 
-    if subs:
-        for sub in subs:
-            try:
-                await sub.send(f"[鸣潮] {reason}")
-            except Exception as e:
-                logger.warning(f"[鸣潮·资源下载] 重启通知发送失败: {e}")
-    else:
-        logger.info("[鸣潮·资源下载] 无【联系主人】订阅, 跳过重启通知")
-
+    await notify_masters(f"[鸣潮] {reason}")
     await restart_genshinuid(is_send=False)

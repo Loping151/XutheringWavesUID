@@ -79,6 +79,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "每天自动下载全部资源时间设置（时，分），将在该时间点后一小时内随机时间下载资源，注意可能伴随重载，请避开自动签到",
         ["22", "0"],
     ),
+    "BuildUpdateRestart": GsStrConfig(
+        "构建更新后",
+        "构建文件更新后仅通知主人，或通知后自动重启核心",
+        "仅通知",
+        options=["仅通知", "自动重启"],
+    ),
     "ResourceUseCNB": GsBoolConfig(
         "资源下载启用CNB源",
         "开启后 CNB 镜像仓参与资源源测速选择，走 git 拉取，需要本机装有 git 命令，仓库另占约 900M",

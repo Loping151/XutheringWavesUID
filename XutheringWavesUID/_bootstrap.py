@@ -115,7 +115,7 @@ def _install() -> bool:
         return True
 
 
-async def _notify(message: str) -> None:
+async def notify_masters(message: str) -> None:
     from gsuid_core.gss import gss
     from gsuid_core.subscribe import gs_subscribe
 
@@ -159,6 +159,11 @@ async def _notify(message: str) -> None:
 
 
 async def _bootstrap():
+    if not (FAILED.exists() and FAILED.read_text() == XutheringWavesUID_version):
+        await notify_masters(
+            f"[鸣潮] 插件已重构升级，需要新依赖 core_kuro，正在自动安装，完成后将自动重启核心。"
+            f"如发生异常，请尝试手动处理插件，或提交 issue：{ISSUES_URL}"
+        )
     try:
         installed = await asyncio.to_thread(_install)
     except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
@@ -167,17 +172,15 @@ async def _bootstrap():
         if FAILED.exists() and FAILED.read_text() == XutheringWavesUID_version:
             return
         FAILED.write_text(XutheringWavesUID_version)
-        await _notify(
-            f"[鸣潮] 插件已重构升级，自动安装依赖 core_kuro 失败（{reason}）。请检查插件是否停用，或在 gsuid_core/plugins 下执行 "
+        await notify_masters(
+            f"[鸣潮] 自动安装依赖 core_kuro 失败（{reason}）。请检查插件是否停用，或在 gsuid_core/plugins 下执行 "
             f"git clone -b main {CORE_KURO_REPO} core_kuro 后重启核心。如仍有异常，请提交 issue：{ISSUES_URL}"
         )
         return
     if installed:
         from gsuid_core.buildin_plugins.core_command.core_restart.restart import restart_genshinuid
 
-        message = f"[鸣潮] 插件已重构升级，已自动安装依赖 core_kuro，即将重启核心。如发生异常，请尝试手动处理插件，或提交 issue：{ISSUES_URL}"
-        logger.info(message)
-        await _notify(message)
+        logger.info("[鸣潮] 已自动安装 core_kuro，即将重启核心")
         await restart_genshinuid(is_send=False)
 
 

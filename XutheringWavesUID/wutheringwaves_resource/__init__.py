@@ -72,7 +72,7 @@ async def startup():
     build_updated, map_updated = copy_build_files(soft=True)
 
     if build_updated or map_updated:
-        logger.info("[鸣潮·资源] 构建文件已更新，正在重启...")
+        logger.info("[鸣潮·资源] 构建文件已更新")
         await notify_master_and_restart()
     else:
         await reload_all_modules()
@@ -89,7 +89,7 @@ async def auto_download_resource():
 
     build_updated, map_updated = copy_build_files(soft=True)
     if build_updated or map_updated:
-        logger.info("[鸣潮·资源] 定时任务: 构建文件已更新，正在重启...")
+        logger.info("[鸣潮·资源] 定时任务: 构建文件已更新")
         await notify_master_and_restart("定时任务: 构建文件已更新，正在重启...")
     else:
         await reload_all_modules()
