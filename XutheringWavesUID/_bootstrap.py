@@ -9,6 +9,7 @@ from gsuid_core.config import core_config
 from gsuid_core.data_store import get_res_path
 from gsuid_core.logger import logger
 from gsuid_core.server import on_core_start
+from gsuid_core.startup_info import core_startup_info
 
 from .version import XutheringWavesUID_version
 
@@ -143,7 +144,7 @@ async def notify_masters(message: str) -> None:
     seen = set()
     for sub in subscriptions:
         key = (sub.user_id, sub.bot_id)
-        if key in seen:
+        if key in seen or sub.WS_BOT_ID not in gss.active_bot:
             continue
         seen.add(key)
         try:
@@ -184,9 +185,18 @@ async def _bootstrap():
         await restart_genshinuid(is_send=False)
 
 
+async def _reload_notice():
+    await notify_masters(
+        f"[鸣潮] 插件已重构升级，依赖 core_kuro 已安装，重启核心后生效。"
+        f"如发生异常，请尝试手动处理插件，或提交 issue：{ISSUES_URL}"
+    )
+
+
 def ensure_core_kuro() -> bool:
     if TARGET.is_dir():
         if not INSTALLED.exists():
+            if DATA.is_dir() and core_startup_info.duration is not None:
+                on_core_start(_reload_notice)
             DATA.mkdir(exist_ok=True, parents=True)
             INSTALLED.touch()
         return True
