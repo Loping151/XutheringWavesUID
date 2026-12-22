@@ -143,7 +143,7 @@ async def draw_team_rank_card(
         pass
     char_id = char_name_to_char_id(char)
     if not char_id:
-        return "未找到指定角色, 请检查输入是否正确！"
+        return "未找到指定角色，请检查输入是否正确！"
     char_name = alias_to_char_name(char)
 
     teams = TeamDetailRegister.find_class(char_id)
@@ -152,7 +152,7 @@ async def draw_team_rank_card(
     names = team_names(char_id)
     command = f"{PREFIX}{char_name}队伍{'总' if total else ''}排行"
     if team_index > len(teams):
-        return f"[鸣潮] 角色【{char_name}】的队伍排行:\n{names}\n翻页请加空格, 如 {command}1 2"
+        return f"[鸣潮] 角色【{char_name}】的队伍排行：\n{names}\n翻页请加空格，如 {command}1 2"
     team = teams[team_index - 1]
     damage_name = team["title"].rsplit("/", 1)[-1]
     mate_conds = mate_conds or {}

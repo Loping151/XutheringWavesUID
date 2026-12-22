@@ -42,7 +42,7 @@ async def send_download_resource_msg(bot: Bot, ev: Event):
         build_updated, map_updated = copy_build_files(soft=True)
     except Exception as e:
         logger.exception(f"[鸣潮·资源] 手动下载失败: {e}")
-        return await bot.send(f"[鸣潮] 资源下载/校验失败: {e}")
+        return await bot.send(f"[鸣潮] 资源下载/校验失败：{e}")
 
     if build_updated or map_updated:
         await bot.send("[鸣潮] 构建文件已更新，正在重启...")
@@ -53,13 +53,13 @@ async def send_download_resource_msg(bot: Bot, ev: Event):
             await restart_genshinuid(event=ev, is_send=True)
         except Exception as e:
             logger.exception(f"[鸣潮·资源] 重启失败: {e}")
-            return await bot.send(f"[鸣潮] 下载完成但重启失败: {e}")
+            return await bot.send(f"[鸣潮] 下载完成但重启失败：{e}")
     else:
         try:
             await reload_all_modules()
         except Exception as e:
             logger.exception(f"[鸣潮·资源] 重载模块失败: {e}")
-            return await bot.send(f"[鸣潮] 下载完成但重载失败: {e}")
+            return await bot.send(f"[鸣潮] 下载完成但重载失败：{e}")
         await bot.send("[鸣潮] 下载完成！")
 
 
@@ -90,7 +90,7 @@ async def auto_download_resource():
     build_updated, map_updated = copy_build_files(soft=True)
     if build_updated or map_updated:
         logger.info("[鸣潮·资源] 定时任务: 构建文件已更新")
-        await notify_master_and_restart("定时任务: 构建文件已更新，正在重启...")
+        await notify_master_and_restart("定时任务：构建文件已更新，正在重启...")
     else:
         await reload_all_modules()
     logger.info("[鸣潮·资源] 定时任务: 资源下载完成")

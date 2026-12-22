@@ -47,7 +47,7 @@ async def get_slash_appear_rate_data() -> Union[Dict, None]:
 async def draw_slash_use_rate(ev: Event):
     data = await get_slash_appear_rate_data()
     if not data:
-        return "暂无冥海出场率数据, 请稍后再试"
+        return "暂无冥海出场率数据，请稍后再试"
 
     filter_type = None
     text = ev.text.strip() if ev.text else ""
@@ -74,7 +74,7 @@ async def draw_slash_use_rate(ev: Event):
 
     elif "1" == filter_type:
         if not half_rate_list:
-            return "暂无冥海上半场数据, 请稍后再试"
+            return "暂无冥海上半场数据，请稍后再试"
         show_data = [half_rate_list[0]]
 
         char_num = len(half_rate_list[0]["rates"])
@@ -84,7 +84,7 @@ async def draw_slash_use_rate(ev: Event):
 
     elif "2" == filter_type:
         if len(half_rate_list) < 2:
-            return "暂无冥海下半场数据, 请稍后再试"
+            return "暂无冥海下半场数据，请稍后再试"
         show_data = [half_rate_list[1]]
 
         char_num = len(half_rate_list[1]["rates"])

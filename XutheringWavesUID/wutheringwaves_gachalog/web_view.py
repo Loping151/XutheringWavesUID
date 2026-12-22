@@ -104,7 +104,7 @@ async def make_gacha_web_url(uid: str, ev: Event) -> Tuple[Optional[str], str]:
 
     gacha_path = PLAYER_PATH / str(uid) / "gacha_logs.json"
     if not player_json_exists(gacha_path):
-        return None, f"[鸣潮] 你还没有抽卡记录噢!\n 请查看 {PREFIX}抽卡帮助 中的提示导入!"
+        return None, f"[鸣潮] 你还没有抽卡记录噢！\n 请查看 {PREFIX}抽卡帮助 中的提示导入！"
 
     base = await _build_account_info(uid, ev)
     token = secrets.token_urlsafe(16)

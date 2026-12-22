@@ -294,7 +294,7 @@ async def _draw_refresh_char_detail_img(
     ]
 
     if not role_detail_list:
-        return f"[鸣潮] 暂无角色面板数据, 请确认账号已展示角色后重试", 0, None
+        return f"[鸣潮] 暂无角色面板数据，请确认账号已展示角色后重试", 0, None
 
     # 总角色个数
     role_len = len(role_detail_list)

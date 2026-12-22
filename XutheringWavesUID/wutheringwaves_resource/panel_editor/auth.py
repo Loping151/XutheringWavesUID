@@ -351,7 +351,7 @@ async def _resolve_role(request: Request, *, allow_guest: bool) -> str:
     if not pwd:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="面板图编辑工具未启用 (请在配置中设置 WavesPanelEditPassword)",
+            detail="面板图编辑工具未启用（请在配置中设置 WavesPanelEditPassword）",
         )
 
     now = time.monotonic()

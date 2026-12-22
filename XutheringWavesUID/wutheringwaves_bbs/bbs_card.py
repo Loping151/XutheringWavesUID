@@ -16,10 +16,10 @@ from .bbs_card_pil import kuro_coin_card_pil
 
 
 def _format_coin_text(user_name: str, user_id: str, gold_num: int) -> str:
-    text = f"用户名: {user_name}\n"
+    text = f"用户名：{user_name}\n"
     if user_id:
         text += f"库街区ID: {user_id}\n"
-    text += f"库洛币余额: {gold_num}"
+    text += f"库洛币余额：{gold_num}"
     return text
 
 
@@ -53,7 +53,7 @@ async def kuro_coin_card(cookie: str) -> Union[bytes, str]:
         res = await waves_api.get_user_mine_v2(cookie)
 
         if not res.success:
-            error_msg = f"获取库洛币信息失败: {res.retmsg}"
+            error_msg = f"获取库洛币信息失败：{res.retmsg}"
             logger.warning(f"[鸣潮·库街区] {error_msg}")
             return error_msg
 

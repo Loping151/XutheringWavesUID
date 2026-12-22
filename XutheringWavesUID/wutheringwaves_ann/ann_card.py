@@ -75,11 +75,11 @@ async def ann_list_card(user_id: str = None) -> bytes:
                         "ipRegion": first_post.get("ipRegion", "")
                     }
             if not ann_list:
-                raise Exception(f"获取用户 {user_id} 的公告失败,请检查用户ID是否正确")
+                raise Exception(f"获取用户 {user_id} 的公告失败，请检查用户ID是否正确")
         else:
             ann_list = await waves_api.get_ann_list()
             if not ann_list:
-                raise Exception("获取游戏公告失败,请检查接口是否正常")
+                raise Exception("获取游戏公告失败，请检查接口是否正常")
 
         grouped = {}
         for item in ann_list:
@@ -211,7 +211,7 @@ async def ann_detail_card(ann_id: Union[int, str], is_check_time=False) -> Union
         logger.debug(f"[鸣潮·公告] 正在获取公告详情: {ann_id}")
         ann_list = await waves_api.get_ann_list(True)
         if not ann_list:
-            raise Exception("获取游戏公告失败,请检查接口是否正常")
+            raise Exception("获取游戏公告失败，请检查接口是否正常")
 
         if isinstance(ann_id, int):
             content = [x for x in ann_list if x["id"] == ann_id]

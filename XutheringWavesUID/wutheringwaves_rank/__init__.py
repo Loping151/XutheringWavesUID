@@ -65,7 +65,7 @@ async def _send_team_rank(bot: Bot, ev: Event, text: str, total: bool) -> bool:
     elif index < 0:
         im = "[鸣潮] 暂无该队伍的排行"
         if char_id:
-            im += f"\n{char}已有的队伍:\n{team_names(str(char_id))}"
+            im += f"\n{char}已有的队伍：\n{team_names(str(char_id))}"
     else:
         # 三人写法已指明队伍, 紧跟的数字是页码
         pages = normalize_rank_page(ev.regex_dict.get("pages") or ev.regex_dict.get("team"))

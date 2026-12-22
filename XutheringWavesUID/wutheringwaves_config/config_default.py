@@ -154,7 +154,7 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "RefreshSingleCharBehavior": GsStrConfig(
         "刷新单角色面板发送逻辑",
-        "控制刷新单个角色面板后的行为：refresh_only(仅刷新)、refresh_and_send(刷新并合并发送)、refresh_and_send_separately(刷新并分别发送)、concatenate(刷新小图与面板拼一张发送)、concat_diff(刷新成功时不发刷新小图, 改发刷新前后两张面板横向拼接的对比图; 数据未更新则同 concatenate)",
+        "控制刷新单个角色面板后的行为：refresh_only（仅刷新）、refresh_and_send（刷新并合并发送）、refresh_and_send_separately（刷新并分别发送）、concatenate（刷新小图与面板拼一张发送）、concat_diff（刷新成功时不发刷新小图，改发刷新前后两张面板横向拼接的对比图；数据未更新则同 concatenate）",
         "concat_diff",
         options=[
             "refresh_only",
@@ -166,12 +166,12 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "WavesUploadAudit": GsBoolConfig(
         "上传面板图允许审核（需订阅联系主人，建议配合白名单）",
-        "开启后, 无权限的用户使用上传面板图指令时, 若附带了图片, 会通过【联系主人】订阅转发给主人, 由主人审核后用上传指令落地",
+        "开启后，无权限的用户使用上传面板图指令时，若附带了图片，会通过【联系主人】订阅转发给主人，由主人审核后用上传指令落地",
         False,
     ),
     "WavesUploadAuditKeepLocal": GsBoolConfig(
         "上传审核面板图储存本地",
-        "开启后, 转交主人审核的图片会在本地储存一份(位于 panel_edit_tmp/pending), 可在网页面板图编辑器的【待审核】中查看/裁剪上传/删除。注意会占用本地磁盘空间, 并且存在恶意上传风险, 建议磁盘空间充足再开启",
+        "开启后，转交主人审核的图片会在本地储存一份（位于 panel_edit_tmp/pending），可在网页面板图编辑器的【待审核】中查看/裁剪上传/删除。注意会占用本地磁盘空间，并且存在恶意上传风险，建议磁盘空间充足再开启",
         False,
     ),
     "AutoSendCharAfterRefresh": GsBoolConfig(
@@ -181,7 +181,7 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
     ),
     "HelpExtraModules": GsListStrConfig(
         "帮助显示额外模块（重载生效）",
-        "在帮助中额外显示的模块：roversign(签到)、todayecho(梭哈)、scoreecho(评分)、roverreminder(体力推送)，需自行安装对应插件",
+        "在帮助中额外显示的模块：roversign（签到）、todayecho（梭哈）、scoreecho（评分）、roverreminder（体力推送），需自行安装对应插件",
         [],
         ["roversign", "todayecho", "scoreecho", "roverreminder", "all"],
     ),

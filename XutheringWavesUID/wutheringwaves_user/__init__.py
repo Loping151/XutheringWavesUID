@@ -100,7 +100,7 @@ async def send_waves_del_ck_msg(bot: Bot, ev: Event):
     at_sender = True if ev.group_id else False
     uid = ''.join(filter(str.isdigit, ev.text.strip()))
     if not uid or len(uid) != 9:
-        msg = f"[鸣潮] 该命令末尾需要跟正确的特征码!\n例如【{PREFIX}删除token123456】"
+        msg = f"[鸣潮] 该命令末尾需要跟正确的特征码！\n例如【{PREFIX}删除token123456】"
         return await bot.send(
             (" " if at_sender else "") + msg,
             at_sender,
@@ -279,7 +279,7 @@ async def send_waves_bind_uid_msg(bot: Bot, ev: Event):
 
     if ev.command == "绑定":
         if not uid:
-            msg = f"该命令需要带上正确的9位uid!\n如：{PREFIX}绑定123456789"
+            msg = f"该命令需要带上正确的9位uid！\n如：{PREFIX}绑定123456789"
             return await bot.send((" " if at_sender else "") + msg, at_sender)
         uid_list = await WavesBind.get_uid_list_by_game(qid, ev.bot_id)
         cookie_uid_list = await WavesUser.select_user_cookie_uids(qid)
@@ -301,7 +301,7 @@ async def send_waves_bind_uid_msg(bot: Bot, ev: Event):
                 0: f"[鸣潮] 特征码[{masked_uid}]绑定成功！\n\n当前仅支持查询部分信息，完整功能请使用【{PREFIX}登录】\n使用【{PREFIX}查看】查看已绑定的特征码\n使用【{PREFIX}刷新面板】更新角色面板\n更新角色面板后可以使用【{PREFIX}暗主排行】查询暗主排行",
                 -1: f"[鸣潮] 特征码[{masked_uid}]的位数不正确！",
                 -2: f"[鸣潮] 特征码[{masked_uid}]已经绑定过了！",
-                -3: "[鸣潮] 你输入了错误的格式!",
+                -3: "[鸣潮] 你输入了错误的格式！",
             },
             at_sender=at_sender,
         )
@@ -355,7 +355,7 @@ async def send_waves_bind_uid_msg(bot: Bot, ev: Event):
             return await bot.send((" " if at_sender else "") + msg, at_sender)
     else:
         if not uid:
-            msg = f"[鸣潮] 该命令末尾需要跟正确的特征码!\n例如【{PREFIX}删除123456】"
+            msg = f"[鸣潮] 该命令末尾需要跟正确的特征码！\n例如【{PREFIX}删除123456】"
             return await bot.send(
                 (" " if at_sender else "") + msg,
                 at_sender,

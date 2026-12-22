@@ -577,7 +577,7 @@ async def get_role_need(
             if is_limit_query and not fallback_to_generic:
                 return (
                     None,
-                    f"[鸣潮] 未找到【{char_name}】角色极限面板信息，请等待适配!",
+                    f"[鸣潮] 未找到【{char_name}】角色极限面板信息，请等待适配！",
                 )
 
             # rawData中未找到角色，请求listRole判断角色是否已上线
@@ -593,7 +593,7 @@ async def get_role_need(
                             # 角色已上线但rawData中没有，提示刷新
                             return (
                                 None,
-                                f"[鸣潮] 未找到【{char_name}】角色信息, 请先使用[{PREFIX}刷新{char_name}面板]进行刷新!",
+                                f"[鸣潮] 未找到【{char_name}】角色信息，请先使用[{PREFIX}刷新{char_name}面板]进行刷新！",
                             )
 
             # 未上线的角色，构造一个数据
@@ -601,7 +601,7 @@ async def get_role_need(
             if not gen_role_detail:
                 return (
                     None,
-                    f"[鸣潮] 未找到【{char_name}】角色信息!",
+                    f"[鸣潮] 未找到【{char_name}】角色信息！",
                 )
             role_detail = gen_role_detail
 
@@ -781,7 +781,7 @@ async def draw_char_detail_img(
         if rover_canon:
             char_id = rover_canon
     if not char_id or len(char_id) != 4 or not char_id.isdigit():
-        return "未找到指定角色, 请检查输入是否正确！"
+        return "未找到指定角色，请检查输入是否正确！"
 
     damageDetail = DamageDetailRegister.find_class(char_id)
     if damageDetail and not WutheringWavesConfig.get_config("WavesToken").data:
@@ -931,7 +931,7 @@ async def draw_char_detail_img(
                 damage_calc = damage_temp
                 break
         if damage_calc is None:
-            return f"[鸣潮] 角色【{char_name}】未找到该伤害类型[{damageId}], 请先检查输入是否正确！\n"
+            return f"[鸣潮] 角色【{char_name}】未找到该伤害类型[{damageId}]，请先检查输入是否正确！\n"
         logger.debug(f"[鸣潮·角色面板渲染] {char_name}-{damage_title} 暴击伤害: {crit_damage}")
         logger.debug(f"[鸣潮·角色面板渲染] {char_name}-{damage_title} 期望伤害: {expected_damage}")
 
@@ -1009,7 +1009,7 @@ async def draw_char_detail_img(
                     and score_report.score > 40
                     and char_state.get("advice_dirty", True)
                 ):
-                    advice = f"[鸣潮] {char_name} 建议提升词条方向: {score_report.partial_max[0]}"
+                    advice = f"[鸣潮] {char_name} 建议提升词条方向：{score_report.partial_max[0]}"
                 if advice and await record_advice_sent(uid, char_id, advice):
                     queue_pending_advice(ev, advice)
         except Exception as e:
@@ -1357,7 +1357,7 @@ async def draw_char_score_img(ev: Event, uid: str, char: str, user_id: str, wave
 
     char_id = char_name_to_char_id(char)
     if not char_id or len(char_id) != 4 or not char_id.isdigit():
-        return "未找到指定角色, 请检查输入是否正确！"
+        return "未找到指定角色，请检查输入是否正确！"
     char_name = alias_to_char_name(char)
 
     ck = ""
@@ -1906,7 +1906,7 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
 
     char_id = char_name_to_char_id(char)
     if not char_id or len(char_id) != 4 or not char_id.isdigit():
-        return "未找到指定角色, 请检查输入是否正确！"
+        return "未找到指定角色，请检查输入是否正确！"
     char_name = alias_to_char_name(char)
 
     scoreDetail = ScoreDetailRegister.find_class(char_id)
@@ -1979,7 +1979,7 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
     pd = role_detail.phantomData
     eq_list = pd.equipPhantomList if pd else None
     if not eq_list or sum(1 for p in eq_list if p and getattr(p, "phantomProp", None)) < 5:
-        return f"[鸣潮] {char_name} 声骸件数不足, 暂无优化建议"
+        return f"[鸣潮] {char_name} 声骸件数不足，暂无优化建议"
 
     # ── 声骸计算 (先跑 calc, 再用其数据渲染最优卡) ──
     calc, _phantom_temp_unused, _phantom_score = await ph_card_draw(

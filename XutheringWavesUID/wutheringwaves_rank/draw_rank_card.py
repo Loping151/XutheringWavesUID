@@ -269,7 +269,7 @@ async def draw_rank_img(
 ) -> Union[str, bytes]:
     char_id = char_name_to_char_id(char)
     if not char_id:
-        return "未找到指定角色, 请检查输入是否正确！"
+        return "未找到指定角色，请检查输入是否正确！"
     char_name = alias_to_char_name(char)
 
     if rank_type == "综合评分":
@@ -548,7 +548,7 @@ async def draw_rank_img(
         title_draw.text((90, 438), f"{rank_row}", GREY, waves_font_16, "lm")
 
     if rank_type == "伤害":
-        temp_notes = "排行标准：以期望伤害（计算暴击率的伤害，不代表实际伤害) 为排序的排名"
+        temp_notes = "排行标准：以期望伤害（计算暴击率的伤害，不代表实际伤害）为排序的排名"
     else:
         temp_notes = rank_standard(char_id, char_name, font=waves_font_16, max_w=980)
     card_img_draw.text((998, 500), f"{temp_notes}", SPECIAL_GOLD, waves_font_16, "rm")  # 右端对齐下方条幅弧线顶点

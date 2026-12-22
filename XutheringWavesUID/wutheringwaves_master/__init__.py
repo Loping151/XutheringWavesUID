@@ -55,4 +55,4 @@ async def rover_sign_result(bot: Bot, ev: Event):
     else:
         await gs_subscribe.add_subscribe("single", master_name_ann, ev)
 
-    await bot.send(f"[联系主人] 已{option}订阅!")
+    await bot.send(f"[联系主人] 已{option}订阅！")

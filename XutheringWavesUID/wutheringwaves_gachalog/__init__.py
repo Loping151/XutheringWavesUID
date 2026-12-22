@@ -52,7 +52,7 @@ sv_delete_gacha_log = SV("waves删除抽卡记录")
 sv_delete_import_gacha_log = SV("waves删除抽卡导入", pm=0)
 sv_gacha_web = SV("waves抽卡网页")
 
-ERROR_MSG_NOTIFY = f"请给出正确的抽卡记录链接, 可发送【{PREFIX}抽卡帮助】"
+ERROR_MSG_NOTIFY = f"请给出正确的抽卡记录链接，可发送【{PREFIX}抽卡帮助】"
 ERROR_MSG_IMPORT_TYPE = (
     "请指定导入类型，支持的方式：\n"
     f"{PREFIX}导入工坊抽卡记录+uid\n"
@@ -286,14 +286,14 @@ async def get_gacha_log_by_link(bot: Bot, ev: Event):
             return await bot.send(ERROR_MSG_NOTIFY)
 
         if player_id and player_id != uid:
-            ERROR_MSG = f"请保证抽卡链接的特征码与当前正在使用的特征码一致\n\n请使用以下命令核查:\n{PREFIX}查看\n{PREFIX}切换{hide_uid(player_id, user_pref)}"
+            ERROR_MSG = f"请保证抽卡链接的特征码与当前正在使用的特征码一致\n\n请使用以下命令核查：\n{PREFIX}查看\n{PREFIX}切换{hide_uid(player_id, user_pref)}"
             return await bot.send(ERROR_MSG)
 
         is_force = False
         if ev.command.startswith("强制"):
             await bot.logger.info("[鸣潮·抽卡] 本次为强制刷新")
             is_force = True
-        await bot.send(f"UID{hide_uid(uid, user_pref)}开始执行[更新抽卡记录]，需要一定时间，请稍等!\n官方仅保存近180天抽卡记录，仅更新该部分。")
+        await bot.send(f"UID{hide_uid(uid, user_pref)}开始执行[更新抽卡记录]，需要一定时间，请稍等！\n官方仅保存近180天抽卡记录，仅更新该部分。")
         im = await save_gachalogs(ev, uid, record_id, is_force)
 
         if im.startswith("🌱"):
@@ -604,7 +604,7 @@ async def delete_import_gacha_files(bot: Bot, ev: Event):
                 except Exception as e:
                     await bot.logger.warning(f"[鸣潮·抽卡] 删除文件失败 {file_path}: {e}")
 
-    await bot.send(f"删除导入记录 {delete_count} 个, 释放 {freed / 1048576:.1f}MB")
+    await bot.send(f"删除导入记录 {delete_count} 个，释放 {freed / 1048576:.1f}MB")
 
 
 @sv_gacha_rank.on_command(

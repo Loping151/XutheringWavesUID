@@ -186,7 +186,7 @@ async def upload_custom_card(
                         pass
                     delete_orb_cache(img_path)
                 block_text = "；".join(block_msgs)
-                msg = f"{msg} 疑似重复: {block_text}，请使用强制上传继续上传"
+                msg = f"{msg} 疑似重复：{block_text}，请使用强制上传继续上传"
 
             success_ids = []
             for img_path in new_images:
@@ -322,7 +322,7 @@ async def compress_all_custom_card(bot: Bot, ev: Event):
     count = 0
     rename_count = 0
     use_cores = max(os.cpu_count() - 2 if os.cpu_count() else 0, 1)  # 避免2c服务器卡死
-    await bot.send(f"[鸣潮] 开始压缩面板、体力、背景图, 使用 {use_cores} 核心")
+    await bot.send(f"[鸣潮] 开始压缩面板、体力、背景图，使用 {use_cores} 核心")
 
     # 重命名含中文的文件名为 char_id 格式，避免 opencv 不兼容中文路径
     for PATH in CUSTOM_PATH_MAP.values():
@@ -431,7 +431,7 @@ async def recompute_all_orb_features(bot: Bot, ev: Event):
         return await bot.send("[鸣潮] 未找到任何ORB缓存。")
 
     use_cores = max(os.cpu_count() - 2 if os.cpu_count() else 0, 1)
-    await bot.send(f"[鸣潮] 开始重算 {len(to_recompute)} 个ORB特征, 使用 {use_cores} 核心...")
+    await bot.send(f"[鸣潮] 开始重算 {len(to_recompute)} 个ORB特征，使用 {use_cores} 核心...")
 
     recomputed = 0
     failed = 0
@@ -451,4 +451,4 @@ async def recompute_all_orb_features(bot: Bot, ev: Event):
         parts.append(f"失败 {failed} 个")
     if deleted:
         parts.append(f"清理孤儿 {deleted} 个")
-    await bot.send(f"[鸣潮] ORB特征重算完成: {'，'.join(parts)}。")
+    await bot.send(f"[鸣潮] ORB特征重算完成：{'，'.join(parts)}。")

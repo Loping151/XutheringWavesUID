@@ -91,7 +91,7 @@ async def get_or_fetch_account_info(
     if not api_result.success:
         return api_result.throw_msg()
     if not api_result.data:
-        return f"用户未展示数据, 请尝试【{PREFIX}登录】"
+        return f"用户未展示数据，请尝试【{PREFIX}登录】"
     info = AccountBaseInfo.model_validate(api_result.data)
     await save_base_info_cache(target_uid, info)
     set(target_uid, info)

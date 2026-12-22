@@ -245,7 +245,7 @@ def _draw_rank_text(title: Image.Image, char_name: str) -> None:
     d.text((390, 375), "平均伤害", SPECIAL_GOLD, waves_font_20, "mm")
     d.text((140, 265), f"{char_name}伤害群排行", "black", waves_font_30, "lm")
     d.text((20, 420), "入榜条件", SPECIAL_GOLD, waves_font_16, "lm")
-    d.text((90, 420), "（预览, 实际数据按群内查询）", GREY, waves_font_16, "lm")
+    d.text((90, 420), "（预览，实际数据按群内查询）", GREY, waves_font_16, "lm")
 
 
 def _png_bytes(im: Image.Image) -> bytes:

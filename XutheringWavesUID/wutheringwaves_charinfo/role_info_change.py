@@ -857,7 +857,7 @@ async def change_role_detail(
     parser: ChangeParser = ChangeParser(change_list_regex, role_detail.role.roleName)
     parserResult: ReplaceResult = parser.rr
     if parser.unknown and not parser.has_changes():
-        return role_detail, f"[鸣潮] 没看懂要替换什么, 可发送{PREFIX}替换帮助查看写法"
+        return role_detail, f"[鸣潮] 没看懂要替换什么，可发送{PREFIX}替换帮助查看写法"
     if parserResult.role.skill:
         skill_list = role_detail.get_skill_list()
         for i, level in zip(skill_list[:5], parserResult.role.skill):
@@ -1013,7 +1013,7 @@ async def change_role_detail(
         if target_idx is None:
             available = "、".join(b.name for b in wiki_branches)
             return role_detail, (
-                f"[鸣潮] 角色【{role_name}】没有【{parserResult.modal.modal}】模态, 可选: {available}"
+                f"[鸣潮] 角色【{role_name}】没有【{parserResult.modal.modal}】模态，可选：{available}"
             )
 
         runtime_match = None
@@ -1054,7 +1054,7 @@ async def change_role_phantom(
 
     char_id = char_name_to_char_id(parserCharName) if parserCharName else None
     if not char_id or len(char_id) != 4 or not char_id.isdigit():
-        return "[鸣潮] 未找到替换目标角色, 请检查输入是否正确！"
+        return "[鸣潮] 未找到替换目标角色，请检查输入是否正确！"
     find_char_id = []
     if char_id in SPECIAL_CHAR:
         find_char_id = SPECIAL_CHAR[char_id]
@@ -1064,7 +1064,7 @@ async def change_role_phantom(
         waves_id = parserWavesUid
 
     if not find_char_id:
-        return "[鸣潮] 未找到替换目标角色, 请检查输入是否正确！"
+        return "[鸣潮] 未找到替换目标角色，请检查输入是否正确！"
 
     # 使用与查看他人面板一致的ck获取逻辑
     if parserWavesUid and user_id and bot_id:

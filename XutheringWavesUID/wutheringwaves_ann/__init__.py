@@ -278,7 +278,7 @@ async def sub_ann_(bot: Bot, ev: Event):
     if is_resubscribe:
         await bot.send("已重新订阅鸣潮公告！")
     else:
-        await bot.send("成功订阅鸣潮公告!")
+        await bot.send("成功订阅鸣潮公告！")
 
 
 @sv_ann_sub.on_fullmatch(("取消订阅公告", "取消公告", "退订公告", "取消訂閱公告", "退訂公告"))
@@ -292,7 +292,7 @@ async def unsub_ann_(bot: Bot, ev: Event):
         for subscribe in data:
             if subscribe.group_id == ev.group_id:
                 await gs_subscribe.delete_subscribe("session", task_name_ann, ev)
-                return await bot.send("成功取消订阅鸣潮公告!")
+                return await bot.send("成功取消订阅鸣潮公告！")
     else:
         if not WutheringWavesConfig.get_config("WavesAnnOpen").data:
             return await bot.send("鸣潮公告推送功能已关闭")
@@ -419,19 +419,19 @@ async def clean_cache_directories(days: int) -> str:
 
     ann_count, ann_space = clean_old_cache_files(ANN_CARD_PATH, days)
     if ann_count > 0:
-        results.append(f"公告: {ann_count}个文件, {ann_space:.2f}MB")
+        results.append(f"公告：{ann_count}个文件，{ann_space:.2f}MB")
         total_count += ann_count
         total_space += ann_space
 
     cal_count, cal_space = clean_old_cache_files(CALENDAR_CACHE_PATH, days)
     if cal_count > 0:
-        results.append(f"日历: {cal_count}个文件, {cal_space:.2f}MB")
+        results.append(f"日历：{cal_count}个文件，{cal_space:.2f}MB")
         total_count += cal_count
         total_space += cal_space
 
     wiki_count, wiki_space = clean_all_cache_files(WIKI_CACHE_PATH)
     if wiki_count > 0:
-        results.append(f"Wiki: {wiki_count}个文件, {wiki_space:.2f}MB")
+        results.append(f"Wiki：{wiki_count}个文件，{wiki_space:.2f}MB")
         total_count += wiki_count
         total_space += wiki_space
 
@@ -449,7 +449,7 @@ async def clean_cache_directories(days: int) -> str:
                 except Exception:
                     pass
     if bake_count > 0:
-        results.append(f"烘焙: {bake_count}个文件, {bake_space / 1024 / 1024:.2f}MB")
+        results.append(f"烘焙：{bake_count}个文件，{bake_space / 1024 / 1024:.2f}MB")
         total_count += bake_count
         total_space += bake_space / 1024 / 1024
 

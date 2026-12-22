@@ -20,7 +20,7 @@ TEAM_SIZE = 3
 
 _SEP = re.compile(r"[\s,，、/|]+")
 _MEMBER_COND = re.compile(rf"({COND_PATTERN}|(?<!\d)[0-6](?!\d))")
-_FORMAT_HINT = f"请输入{TEAM_SIZE}个角色名, 或{TEAM_SIZE}字首字缩写(如: 爱达千、6爱达千)"
+_FORMAT_HINT = f"请输入{TEAM_SIZE}个角色名，或{TEAM_SIZE}字首字缩写（如：爱达千、6爱达千）"
 _NOT_FOUND_HINT = "未找到指定角色，请检查输入！"
 
 _initial_index: Dict[str, List[int]] = {}
@@ -263,7 +263,7 @@ def parse_matrix_team(text: str) -> Tuple[List[int], List[Optional[int]], Option
         return [], [], _FORMAT_HINT
     names, conds, _ = member
     if any(cond.signature_reson is not None for cond in conds):
-        return [], [], "矩阵排行只能按共鸣链筛选(如: 6爱0达0千)"
+        return [], [], "矩阵排行只能按共鸣链筛选（如：6爱0达0千）"
     char_ids, err = _resolve_tokens(names)
     if err:
         return [], [], _FORMAT_HINT if all(len(name) == 1 for name in names) else err

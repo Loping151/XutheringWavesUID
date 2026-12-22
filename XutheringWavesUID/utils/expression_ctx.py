@@ -332,9 +332,9 @@ def _crit_balance(report: ScoreReport) -> str:
     if cr is None or not cd:
         return ""
     if cr > cd * CRIT_IMBALANCE:
-        return "暴击偏低, 暴击伤害偏高"
+        return "暴击偏低，暴击伤害偏高"
     if cr * CRIT_IMBALANCE < cd:
-        return "暴击偏高, 暴击伤害偏低"
+        return "暴击偏高，暴击伤害偏低"
     return ""
 
 
@@ -345,9 +345,9 @@ def _note_zone(note: str) -> str:
 def compose_drift_advice(
     char_name: str, phantom_gain: float, prev: ScoreReport, cur: ScoreReport, setup: Sequence[str] = ()
 ) -> str:
-    lines = [f"[鸣潮] {char_name} 声骸评分 +{phantom_gain:.1f}, 综合评分 {cur.score - prev.score:.1f}"]
+    lines = [f"[鸣潮] {char_name} 声骸评分 +{phantom_gain:.1f}，综合评分 {cur.score - prev.score:.1f}"]
     if setup:
-        lines.append("可能原因: " + ", ".join(setup))
+        lines.append("可能原因：" + "，".join(setup))
     else:
         shifts = {z: math.log(v / prev.zones[z]) for z, v in cur.zones.items() if prev.zones.get(z)}
         moved = {z: s for z, s in shifts.items() if abs(s) >= ZONE_MIN_SHIFT}
@@ -366,12 +366,12 @@ def compose_drift_advice(
             reasons.append(crit_tag)
 
         if moved:
-            lines.append("乘区变化: " + ", ".join(f"{z} {math.expm1(moved[z]):+.1%}" for z in gains + losses))
+            lines.append("乘区变化：" + "，".join(f"{z} {math.expm1(moved[z]):+.1%}" for z in gains + losses))
         if reasons:
-            lines.append("可能原因: " + "; ".join(reasons))
+            lines.append("可能原因：" + "；".join(reasons))
         lines.extend(n for n in cur.notes if n not in prev.notes or _note_zone(n) in moved)
     if cur.partial_max:
-        lines.append(f"建议提升词条方向: {cur.partial_max[0]}")
+        lines.append(f"建议提升词条方向：{cur.partial_max[0]}")
     return "\n".join(lines)
 
 

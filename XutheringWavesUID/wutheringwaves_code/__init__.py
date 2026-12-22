@@ -56,7 +56,7 @@ async def get_sign_func(bot: Bot, ev: Event):
         if is_code_expired(label):
             continue
         reward = code.get("reward", "")
-        msg = [f"兑换码: {order}", f"奖励: {reward}", label]
+        msg = [f"兑换码：{order}", f"奖励：{reward}", label]
         msgs.append("\n".join(msg))
 
     if not msgs:

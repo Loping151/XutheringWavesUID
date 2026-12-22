@@ -33,8 +33,8 @@ class CharResolution:
     def fail_msg(self, prefix: str = "[鸣潮] 未找到指定角色") -> str:
         """无匹配时给用户的提示文案。仅用静态文案 + 已验证的候选, 不回显输入。"""
         if self.suggestions:
-            return f"{prefix}。\n你可能想找: {'、'.join(self.suggestions)}"
-        return f"{prefix}, 请先检查输入是否正确！"
+            return f"{prefix}。\n你可能想找：{'、'.join(self.suggestions)}"
+        return f"{prefix}，请先检查输入是否正确！"
 
     def tip_text(self, command: Optional[str] = None) -> Optional[str]:
         """fuzzy 命中时的提示文案; 精确命中或失败时为 None。

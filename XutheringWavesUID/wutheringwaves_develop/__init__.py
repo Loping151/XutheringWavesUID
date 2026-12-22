@@ -40,7 +40,7 @@ async def calc_develop(bot: Bot, ev: Event):
             fuzzy_matches.append(res.matched)
 
     if not develop_list:
-        return await bot.send("[鸣潮] 未找到养成角色, 请检查输入是否正确！")
+        return await bot.send("[鸣潮] 未找到养成角色，请检查输入是否正确！")
 
     if fuzzy_matches:
         full_cmd = f"{PREFIX}{' '.join(develop_list)} 养成"
@@ -61,7 +61,7 @@ async def calc_develop(bot: Bot, ev: Event):
 
     develop_cost, ignored_names = await calc_develop_cost(ev, develop_list, target_skill_levels)
     ignored_tip = (
-        f"[鸣潮] 以下角色未在养成数据中, 已忽略: {'、'.join(ignored_names)}"
+        f"[鸣潮] 以下角色未在养成数据中，已忽略：{'、'.join(ignored_names)}"
         if ignored_names else None
     )
     if isinstance(develop_cost, str):

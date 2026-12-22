@@ -133,7 +133,7 @@ async def draw_card_help():
             "网页获取方式",
             "1.复制以下链接到浏览器打开",
             "https://ga.loping151.site",
-            "2.登录后,依次点击`刷新记录`,`复制记录`按钮",
+            "2.登录后，依次点击`刷新记录`、`复制记录`按钮",
         ]
     )
 
@@ -156,7 +156,7 @@ async def draw_card_help():
             "",
             "苹果手机获取方式",
             "1.使用Stream抓包（详细教程网上搜索）",
-            "2.关键字搜索:[game2]的请求",
+            "2.关键字搜索：[game2]的请求",
             "3.点击`请求`",
             "4.点击最下方的`查看JSON`，全选，复制",
             "国服域名：[gmserver-api.aki-game2.com]",
@@ -382,7 +382,7 @@ async def draw_card(uid: str, ev: Event):
     gacha_log_path = PLAYER_PATH / str(uid) / "gacha_logs.json"
     raw_data = await read_player_json(gacha_log_path)
     if raw_data is None:
-        return f"[鸣潮] 你还没有抽卡记录噢!\n 请查看 {PREFIX}抽卡帮助 中的提示导入!"
+        return f"[鸣潮] 你还没有抽卡记录噢！\n 请查看 {PREFIX}抽卡帮助 中的提示导入！"
 
     gachalogs = raw_data["data"]
     warn_gacha_pity_violations(gachalogs, f"uid={uid} ")
@@ -623,7 +623,7 @@ def _render_gacha_card(
         if gacha_data["time_range"]:
             time_range = gacha_data["time_range"]
         else:
-            time_range = "暂未抽过卡!"
+            time_range = "暂未抽过卡！"
 
         level_path = TEXT_PATH / f"{level}"
         level_icon = Image.open(random.choice(list(level_path.iterdir())))
@@ -766,7 +766,7 @@ def _render_gacha_card(
         if not s_list:
             card_draw.text(
                 (w // 2, _header + y + gindex * oset + 25),
-                "当前该卡池暂未有5星数据噢!",
+                "当前该卡池暂未有5星数据噢！",
                 (157, 157, 157),
                 waves_font_20,
                 "mm",
@@ -823,7 +823,7 @@ def _render_gacha_card(
             stroke_width=1,
             stroke_fill=(0, 0, 22, 130),
         )
-        time_range = gold_item.get("time") or "暂未抽过卡!"
+        time_range = gold_item.get("time") or "暂未抽过卡！"
         newbie_bg_cp_draw.rounded_rectangle(
             [28, 82, newbie_card_w - 28, 110],
             radius=14,
@@ -911,7 +911,7 @@ async def draw_uid_avatar(uid, ev, card_img):
         if not account_info.success:
             return account_info.throw_msg()
         if not account_info.data:
-            return f"用户未展示数据, 请尝试【{PREFIX}登录】"
+            return f"用户未展示数据，请尝试【{PREFIX}登录】"
         account_info = AccountBaseInfo.model_validate(account_info.data)
 
         base_info_bg = draw_base_info_bg(

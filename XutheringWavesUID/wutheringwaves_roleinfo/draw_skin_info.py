@@ -114,7 +114,7 @@ async def draw_skin_img(uid: str, ck: str, ev: Event):
             logger.warning(f"[鸣潮·服饰] 获取摩托失败: {e}")
 
         if not blocks:
-            return f"未获取到服饰数据, 请尝试【{PREFIX}登录】"
+            return f"未获取到服饰数据，请尝试【{PREFIX}登录】"
 
         async def _prep(item):
             item["icon_b64"] = await _norm_icon_b64(item.get("icon"))

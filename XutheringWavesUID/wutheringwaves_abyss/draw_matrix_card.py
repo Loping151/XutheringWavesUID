@@ -52,7 +52,7 @@ async def _get_account_info(uid: str, ck: str) -> Union[AccountBaseInfo, str]:
     if not account_info_res.success:
         return account_info_res.throw_msg()
     if not account_info_res.data:
-        return f"用户未展示数据, 请尝试【{PREFIX}登录】"
+        return f"用户未展示数据，请尝试【{PREFIX}登录】"
     return AccountBaseInfo.model_validate(account_info_res.data)
 
 
@@ -319,7 +319,7 @@ async def _draw_matrix_index_pil(
         )
     except Exception as e:
         logger.exception(f"[鸣潮·矩阵渲染] PIL Index 失败: {e}")
-        return "[鸣潮] 矩阵卡片渲染失败, 请稍后重试"
+        return "[鸣潮] 矩阵卡片渲染失败，请稍后重试"
 
 
 async def _draw_matrix_detail_pil(
@@ -352,7 +352,7 @@ async def _draw_matrix_detail_pil(
         )
     except Exception as e:
         logger.exception(f"[鸣潮·矩阵渲染] PIL Detail 失败: {e}")
-        return "[鸣潮] 矩阵卡片渲染失败, 请稍后重试"
+        return "[鸣潮] 矩阵卡片渲染失败，请稍后重试"
 
 
 async def _draw_matrix_index_html(

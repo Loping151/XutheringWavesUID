@@ -153,7 +153,7 @@ async def draw_all_rank_card(
         pass
     char_id = char_name_to_char_id(char)
     if not char_id:
-        return "未找到指定角色, 请检查输入是否正确！"
+        return "未找到指定角色，请检查输入是否正确！"
     char_name = alias_to_char_name(char)
 
     char_model = get_char_model(char_id)
@@ -257,7 +257,7 @@ async def draw_all_rank_card(
 
     # 备注
     if rank_type == "伤害":
-        temp_notes = "排行标准：以期望伤害（计算暴击率的伤害，不代表实际伤害) 为排序的排名"
+        temp_notes = "排行标准：以期望伤害（计算暴击率的伤害，不代表实际伤害）为排序的排名"
     elif rank_type == "综合评分":
         temp_notes = "综合评分为个性化标准，按各自配置估算得出，仅供参考，非公平对比。"
     else:

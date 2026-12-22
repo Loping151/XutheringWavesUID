@@ -163,7 +163,7 @@ async def draw_tower_challenge_img(ev: Event, period: Optional[int] = None) -> U
 
     except Exception as e:
         logger.error(f"[鸣潮·百科挑战] Error drawing tower challenge: {e}")
-        return f"绘制深塔信息失败: {str(e)}"
+        return f"绘制深塔信息失败：{str(e)}"
 
 
 async def draw_slash_challenge_img(ev: Event, period: Optional[int] = None) -> Union[bytes, str]:
@@ -221,7 +221,7 @@ async def draw_slash_challenge_img(ev: Event, period: Optional[int] = None) -> U
 
     except Exception as e:
         logger.error(f"[鸣潮·百科挑战] Error drawing slash challenge: {e}")
-        return f"绘制海墟信息失败: {str(e)}"
+        return f"绘制海墟信息失败：{str(e)}"
 
 
 def _clean_matrix_text(text: str) -> str:
@@ -727,4 +727,4 @@ async def draw_matrix_challenge_img(ev: Event, season: Optional[int] = None) -> 
 
     except Exception as e:
         logger.error(f"[鸣潮·百科挑战] Error drawing matrix challenge: {e}")
-        return f"绘制矩阵信息失败: {str(e)}"
+        return f"绘制矩阵信息失败：{str(e)}"

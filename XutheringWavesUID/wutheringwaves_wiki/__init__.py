@@ -133,9 +133,9 @@ async def send_waves_wiki(bot: Bot, ev: Event):
 
         if suggestions:
             names = "、".join(n for n, _ in suggestions)
-            msg = f"[鸣潮] 未找到指定角色。\n你可能想找: {names}"
+            msg = f"[鸣潮] 未找到指定角色。\n你可能想找：{names}"
         else:
-            msg = "[鸣潮] 未找到指定角色, 请先检查输入是否正确！"
+            msg = "[鸣潮] 未找到指定角色，请先检查输入是否正确！"
         return await bot.send(msg, at_sender)
     else:
         original_name = wiki_name
@@ -169,9 +169,9 @@ async def send_waves_wiki(bot: Bot, ev: Event):
 
         if suggestions:
             names = "、".join(n for _, n, _ in suggestions)
-            msg = f"[鸣潮] wiki未找到指定内容。\n你可能想找: {names}"
+            msg = f"[鸣潮] wiki未找到指定内容。\n你可能想找：{names}"
         else:
-            msg = "[鸣潮] wiki未找到指定内容, 请先检查输入是否正确！"
+            msg = "[鸣潮] wiki未找到指定内容，请先检查输入是否正确！"
         return await bot.send(msg, at_sender)
 
 

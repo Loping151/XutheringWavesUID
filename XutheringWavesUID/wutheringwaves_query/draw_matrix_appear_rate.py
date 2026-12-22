@@ -88,15 +88,15 @@ def _resolve_char_arg(
     if not text:
         return None, "", None
     if not is_valid_char_name(text):
-        return None, "", f"未识别角色: {text}\n请确认角色名/别名后再试"
+        return None, "", f"未识别角色：{text}\n请确认角色名/别名后再试"
     name = alias_to_char_name(text)
     char_id_str = char_name_to_char_id(name)
     if not char_id_str:
-        return None, "", f"未识别角色: {text}\n请确认角色名/别名后再试"
+        return None, "", f"未识别角色：{text}\n请确认角色名/别名后再试"
     try:
         return int(char_id_str), name, None
     except ValueError:
-        return None, "", f"角色 id 解析失败: {char_id_str}"
+        return None, "", f"角色 id 解析失败：{char_id_str}"
 
 
 async def draw_matrix_appear_rate(ev: Event):
@@ -107,7 +107,7 @@ async def draw_matrix_appear_rate(ev: Event):
 
     data = await get_matrix_appear_rate_data(char_id or 0)
     if not data:
-        return "暂无矩阵出场率数据, 请稍后再试"
+        return "暂无矩阵出场率数据，请稍后再试"
 
     max_teams = TEAMS_PER_ROW * ROWS_PER_SECTION
     section_data: List[Tuple[str, str, List[Dict]]] = []
@@ -119,7 +119,7 @@ async def draw_matrix_appear_rate(ev: Event):
     if not any(s[2] for s in section_data):
         if char_id:
             return "暂无含该角色的矩阵队伍数据"
-        return "暂无矩阵队伍数据, 请稍后再试"
+        return "暂无矩阵队伍数据，请稍后再试"
 
     avatar_cache: Dict[int, Image.Image] = {}
     for _, _, rates in section_data:

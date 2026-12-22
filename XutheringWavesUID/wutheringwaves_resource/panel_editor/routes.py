@@ -748,11 +748,11 @@ async def api_duplicates(threshold: float = 0.7, _: None = Depends(require_auth_
     except Exception:
         raise HTTPException(500, "charinfo 不可用")
     if cv2 is None:
-        raise HTTPException(400, "未安装 opencv-python, 无法查重")
+        raise HTTPException(400, "未安装 opencv-python，无法查重")
     if not (0.5 <= threshold <= 1.0):
         threshold = 0.7
     if _dup_scan_lock.locked():
-        raise HTTPException(429, "查重进行中, 请稍候")
+        raise HTTPException(429, "查重进行中，请稍候")
     async with _dup_scan_lock:
         groups = await asyncio.to_thread(_scan_all_duplicates, threshold)
     return {"threshold": threshold, "groups": groups}

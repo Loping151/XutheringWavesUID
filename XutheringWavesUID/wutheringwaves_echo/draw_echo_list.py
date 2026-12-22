@@ -62,7 +62,7 @@ async def get_draw_list(ev: Event, uid: str, user_id: str, page: int = 1) -> Uni
 
     all_role_detail: Optional[Dict[str, RoleDetailData]] = await get_all_role_detail_info(uid)
     if not all_role_detail:
-        return f"[鸣潮] 未找到角色信息, 请先使用[{PREFIX}刷新面板]进行刷新!"
+        return f"[鸣潮] 未找到角色信息，请先使用[{PREFIX}刷新面板]进行刷新！"
 
     waves_echo_rank = []
     for char_name, role_detail in all_role_detail.items():
@@ -115,7 +115,7 @@ async def get_draw_list(ev: Event, uid: str, user_id: str, page: int = 1) -> Uni
             waves_echo_rank.append(wcr)
 
     if not waves_echo_rank:
-        return "[鸣潮] 未找到角色的声骸评分! 请检查角色声骸是否在库街区正确显示"
+        return "[鸣潮] 未找到角色的声骸评分！请检查角色声骸是否在库街区正确显示"
 
     waves_echo_rank.sort(key=lambda i: (i.score, i.roleId), reverse=True)
 

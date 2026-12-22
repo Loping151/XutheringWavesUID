@@ -64,7 +64,7 @@ async def draw_challenge_img(ev: Event, uid: str, user_id: str) -> Union[bytes, 
         if not account_info_res.success:
             return account_info_res.throw_msg()
         if not account_info_res.data:
-            return f"用户未展示数据, 请尝试【{PREFIX}登录】"
+            return f"用户未展示数据，请尝试【{PREFIX}登录】"
         account_info = AccountBaseInfo.model_validate(account_info_res.data)
 
         # 准备渲染数据

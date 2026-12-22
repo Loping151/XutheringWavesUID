@@ -105,7 +105,7 @@ def _listing_char_name(char_id) -> str:
 
 def get_char_id_and_name(char: str) -> tuple[Optional[str], str, str]:
     char_id = None
-    msg = "[鸣潮] 角色名无法找到, 可能暂未适配, 请先检查输入是否正确！"
+    msg = "[鸣潮] 角色名无法找到，可能暂未适配，请先检查输入是否正确！"
     sex = ""
     if "男" in char:
         char = char.replace("男", "")
@@ -708,7 +708,7 @@ async def send_repeated_custom_cards(
                     id2 = get_hash_id(p2.name)
                     pair_lines.append(f"{id1} <-> {id2} sim={sim:.2f}")
         if pair_lines:
-            lines.append("相似度:")
+            lines.append("相似度：")
             lines.extend(pair_lines)
         text = "\n".join(lines)
         if at_sender:

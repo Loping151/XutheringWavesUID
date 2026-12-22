@@ -47,7 +47,7 @@ async def get_tower_appear_rate_data() -> Union[Dict, None]:
 async def draw_tower_use_rate(ev: Event):
     data = await get_tower_appear_rate_data()
     if not data:
-        return "暂无深塔出场率数据, 请稍后再试"
+        return "暂无深塔出场率数据，请稍后再试"
 
     # filter_type 用塔字母前缀(l/m/r), 中塔(m)匹配 m1~m4 全部
     filter_type = None

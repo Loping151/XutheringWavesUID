@@ -167,7 +167,7 @@ async def draw_skin_img(uid: str, ck: str, ev: Event):
         logger.warning(f"[鸣潮·服饰] 获取摩托失败: {e}")
 
     if not blocks:
-        return f"未获取到服饰数据, 请尝试【{PREFIX}登录】"
+        return f"未获取到服饰数据，请尝试【{PREFIX}登录】"
 
     # 预取所有图片(异步IO), 留给 PIL 线程
     for b in blocks:

@@ -41,15 +41,15 @@ async def anniv_report(
             r = await c.post(url, headers=headers, json=body)
     except Exception as e:
         logger.exception(f"[鸣潮·周年报告] /2nd_report 网络错误: {e}")
-        return f"网络错误: {e}"
+        return f"网络错误：{e}"
 
     ct = r.headers.get("content-type", "")
     if r.status_code != 200 or "zip" not in ct:
         # Plain text error from server
         try:
-            return f"[周年庆] 失败: HTTP {r.status_code} — {r.text[:300]}"
+            return f"[周年庆] 失败：HTTP {r.status_code} — {r.text[:300]}"
         except Exception:
-            return f"[周年庆] 失败: HTTP {r.status_code}"
+            return f"[周年庆] 失败：HTTP {r.status_code}"
 
     try:
         try:
@@ -73,4 +73,4 @@ async def anniv_report(
         )
     except Exception as e:
         logger.exception(f"[鸣潮·周年报告] 周年庆 ZIP 解析失败: {e}")
-        return f"解析返回数据失败: {e}"
+        return f"解析返回数据失败：{e}"

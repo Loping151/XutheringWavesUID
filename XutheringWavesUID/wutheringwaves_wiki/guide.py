@@ -84,7 +84,7 @@ async def get_guide(bot: Bot, ev: Event, char_name: str):
     if not is_dps:
         char_name = alias_to_char_name_optional(char_name)
         if not char_name:
-            msg = "[鸣潮] 未找到指定角色, 请检查输入是否正确！"
+            msg = "[鸣潮] 未找到指定角色，请检查输入是否正确！"
             return await bot.send(msg)
 
     logger.info(f"[鸣潮·百科攻略] 开始获取{char_name}图鉴")
@@ -113,7 +113,7 @@ async def get_matrix_guide(bot: Bot, ev: Event, version: str = ""):
     if not version:
         version = versions[-1]
     elif version not in versions:
-        msg = f"[鸣潮]【{MATRIX_GUIDE_NAME}{version}】暂无攻略！\n可查询版本: {'、'.join(versions)}"
+        msg = f"[鸣潮]【{MATRIX_GUIDE_NAME}{version}】暂无攻略！\n可查询版本：{'、'.join(versions)}"
         return await bot.send(msg)
 
     logger.info(f"[鸣潮·百科攻略] 开始获取{MATRIX_GUIDE_NAME}{version}攻略")

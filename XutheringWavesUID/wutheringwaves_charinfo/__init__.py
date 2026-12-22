@@ -445,7 +445,7 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
         if not new_images:
             prefix_msg = ("\n".join(size_check_failed) + "\n") if size_check_failed else ""
             return await bot.send(
-                f"[鸣潮]【{char_name}】{prefix_msg}全部疑似重复: {'；'.join(block_msgs)}，已拒绝转交主人审核"
+                f"[鸣潮]【{char_name}】{prefix_msg}全部疑似重复：{'；'.join(block_msgs)}，已拒绝转交主人审核"
             )
 
         if WutheringWavesConfig.get_config("WavesUploadAuditKeepLocal").data:
@@ -470,7 +470,7 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
 
         text = (
             f"[鸣潮·上传审核] {origin} 申请上传【{char_name}】的{type_label}\n"
-            f"通过审核请发送: {PREFIX}上传{char_name}{type_label} 并附下方图片"
+            f"通过审核请发送：{PREFIX}上传{char_name}{type_label} 并附下方图片"
         )
 
         fail = 0
@@ -497,7 +497,7 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
 
         if subs and fail == len(subs):
             return await bot.send("[鸣潮] 转发审核失败，请稍后再试或联系主人")
-        tail = f"\n已剔除疑似重复: {'；'.join(block_msgs)}" if block_msgs else ""
+        tail = f"\n已剔除疑似重复：{'；'.join(block_msgs)}" if block_msgs else ""
         await bot.send(f"[鸣潮] 上传申请已提交给主人审核，请等待处理{tail}。注意上传的图片应可用于体力背景/面板左上的角色图。")
     finally:
         for p in new_images:
@@ -891,7 +891,7 @@ async def _send_char_detail_typo(bot: Bot, ev: Event):
     canonical_cmd = f"{PREFIX}{char}面板"
     im = await draw_char_detail_img(ev, uid, char, user_id, waves_id)
     # typo 路径: 即使精确命中也强制告知用户已按面板查询
-    tip = res.tip_text(canonical_cmd) or f"[鸣潮] 已按【{canonical_cmd}】查询:"
+    tip = res.tip_text(canonical_cmd) or f"[鸣潮] 已按【{canonical_cmd}】查询："
     if isinstance(im, str):
         await bot.send(_append_advice(ev, f"{tip}\n{im}"), False)
         return
@@ -974,7 +974,7 @@ async def _send_char_detail2(bot: Bot, ev: Event):
     at_sender = True if ev.group_id else False
     if is_pk:
         if not waves_id and not is_valid_at(ev):
-            msg = f"[鸣潮] [角色面板] 角色【{char}】PK需要指定目标玩家!"
+            msg = f"[鸣潮] [角色面板] 角色【{char}】PK需要指定目标玩家！"
             return await bot.send((" " if at_sender else "") + msg, at_sender)
 
         uid = await WavesBind.get_uid_by_game(ev.user_id, ev.bot_id)
