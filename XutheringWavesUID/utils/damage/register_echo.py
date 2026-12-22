@@ -263,6 +263,13 @@ class Echo_390080005(EchoAbstract):
     name = "鸣钟之龟"
     cost = 4
 
+    def damage(self, attr: DamageAttribute, isGroup: bool = False):
+        if attr.char_attr:
+            self.team(attr, self.name)
+
+    def team(self, attr: DamageAttribute, title: str):
+        attr.add_dmg_bonus(0.1, title, "全队角色10.00%的伤害提升")
+
 
 class Echo_390080007(EchoAbstract):
     id = 390080007
@@ -487,6 +494,9 @@ class Echo_6000052(EchoAbstract):
     name = "无常凶鹭"
     cost = 4
 
+    def team(self, attr: DamageAttribute, title: str):
+        attr.add_dmg_bonus(0.12, title, "施放延奏技能，则可使下一个变奏登场的角色伤害提升12%")
+
 
 class Echo_6010052(Echo_6000052):
     id = 6010052
@@ -578,10 +588,11 @@ class Echo_6000060(EchoAbstract):
         msg = "自身共鸣效率提升10%"
         attr.add_energy_regen(0.1)
         attr.add_effect(title, msg)
-        
+        self.team(attr, title)
+
+    def team(self, attr: DamageAttribute, title: str):
         if attr.char_template == temp_atk:
-            msg = "全队角色攻击提升10%"
-            attr.add_atk_percent(0.1, title, msg)
+            attr.add_atk_percent(0.1, title, "全队角色攻击提升10%")
 
 
 class Echo_6010060(Echo_6000060):
@@ -1371,6 +1382,9 @@ class Echo_6000189(EchoAbstract):
     name = "海维夏"
     cost = 4
 
+    def team(self, attr: DamageAttribute, title: str):
+        attr.add_dmg_bonus(0.1, title, "全属性伤害加成提升10.00%")
+
 
 class Echo_6000190(EchoAbstract):
     id = 6000190
@@ -1454,6 +1468,10 @@ class Echo_6000195(EchoAbstract):
     name = "格洛犸图"
     cost = 3
 
+    def team(self, attr: DamageAttribute, title: str):
+        if attr.char_attr == CHAR_ATTR_FREEZING:
+            attr.add_dmg_bonus(0.12, title, "下一个变奏登场角色冷凝伤害加成提升12%")
+
 
 class Echo_6010195(Echo_6000195):
     id = 6010195
@@ -1487,6 +1505,9 @@ class Echo_6000198(EchoAbstract):
     # 短按声骸技能，幻形为迷胧幻蛾，对周围敌人造成衍射伤害。
     # 长按声骸技能，持续攻击敌人造成衍射伤害。
     # 使用该声骸技能后15秒内，若自身施放延奏技能，使下一个变奏技能登场的角色攻击提升12.00%。
+    def team(self, attr: DamageAttribute, title: str):
+        if attr.char_template == temp_atk:
+            attr.add_atk_percent(0.12, title, "下一个变奏登场角色攻击提升12%")
 
 
 class Echo_6000199(EchoAbstract):
@@ -1507,6 +1528,9 @@ class Echo_6000200(EchoAbstract):
 
     # 使用声骸技能，召唤【骗术师】，对敌人造成热熔伤害。
     # 在此后15秒内，若自身施放延奏技能，使下一个变奏技能登场的角色热熔伤害加成提升12.00%。
+    def team(self, attr: DamageAttribute, title: str):
+        if attr.char_attr == CHAR_ATTR_MOLTEN:
+            attr.add_dmg_bonus(0.12, title, "下一个变奏登场角色热熔伤害加成提升12%")
 
 
 class Echo_6000201(EchoAbstract):
@@ -1705,6 +1729,9 @@ class Echo_6000224(EchoAbstract):
     cost = 3
 
     # 使用声骸技能后15秒内，若自身施放延奏技能，使下一个变奏技能登场的角色导电伤害加成提升12.00%。
+    def team(self, attr: DamageAttribute, title: str):
+        if attr.char_attr == CHAR_ATTR_VOID:
+            attr.add_dmg_bonus(0.12, title, "施放延奏技能，下一个变奏技能登场的角色导电伤害加成提升12%")
 
 
 class Echo_6000225(EchoAbstract):
@@ -1719,6 +1746,62 @@ class Echo_6000225(EchoAbstract):
         if role_id in Electro_Flare_Role_Ids or role_id in Unison_Role_Ids:
             return {"导电伤害加成": "20%"}
         return {"导电伤害加成": "10%"}
+
+
+class Echo_6000234(EchoAbstract):
+    id = 6000234
+    name = "沉舰圣女"
+    cost = 3
+
+    # 在首位装配该声骸技能时，自身气动伤害加成提升12.00%，普攻伤害加成提升12.00%
+    def do_equipment_first(self, role_id: int):
+        """首位装备"""
+        return {"气动伤害加成": "12%", "普攻伤害加成": "12%"}
+
+
+class Echo_6010234(Echo_6000234):
+    id = 6010234
+    name = "异相·沉舰圣女"
+    cost = 3
+
+
+class Echo_6000235(Echo_6000234):
+    id = 6000235
+    name = "沉舰圣女·破损"
+    cost = 3
+
+
+class Echo_6000243(EchoAbstract):
+    id = 6000243
+    name = "刻托"
+    cost = 4
+
+    # 首位装备该声骸技能时，自身衍射伤害加成提升12.00%
+    def do_equipment_first(self, role_id: int):
+        """首位装备"""
+        return {"衍射伤害加成": "12%"}
+
+
+class Echo_6000244(EchoAbstract):
+    id = 6000244
+    name = "波莱莫斯"
+    cost = 4
+
+    # 使用声骸技能后15秒内，若自身施放延奏技能，使下一个变奏技能登场的角色攻击提升10%
+    def team(self, attr: DamageAttribute, title: str):
+        if attr.char_template == temp_atk:
+            attr.add_atk_percent(0.1, title, "下一个变奏登场角色攻击提升10%")
+
+
+class Echo_6000245(EchoAbstract):
+    id = 6000245
+    name = "共鸣回响·沙多里斯"
+    cost = 4
+
+    # 首位装备该声骸技能时，自身共鸣效率提升10%
+    def do_equipment_first(self, role_id: int):
+        """首位装备"""
+        return {"共鸣效率": "10%"}
 
 
 def register_echo():

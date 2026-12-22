@@ -2,11 +2,14 @@ from gsuid_core.sv import SV, get_plugin_available_prefix
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
+from ..utils import panel_card_pref
 from .set_config import set_waves_user_value
 from .wutheringwaves_config import WutheringWavesConfig, ShowConfig as ShowConfig
 from ..utils.constants import WAVES_GAME_ID
 from ..utils.database.models import WavesBind, WavesLangSettings, WavesUser
 from ..utils.util import get_hide_uid_pref, hide_uid
+from .guide_config import load_guide_config, save_guide_config, parse_provider_names
+from .gacha_config import load_gacha_config, save_gacha_config, parse_gacha_min_value
 
 
 sv_self_config = SV("waves配置", priority=3)
@@ -49,6 +52,12 @@ async def _ensure_group_admin(bot: Bot, ev: Event, at_sender: bool, feature: str
     return True
 
 
+@sv_self_config.on_fullmatch(("隐藏uid", "隐藏UID", "取消隐藏uid", "取消隐藏UID"), block=True)
+async def send_hide_uid_config(bot: Bot, ev: Event):
+    ev.text = ev.command
+    return await send_config_ev(bot, ev)
+
+
 @sv_self_config.on_prefix("设置", block=True)
 async def send_config_ev(bot: Bot, ev: Event):
     at_sender = True if ev.group_id else False
@@ -87,7 +96,6 @@ async def send_config_ev(bot: Bot, ev: Event):
         im = await set_waves_user_value(ev, "隐藏UID", uid, value)
     elif "面板图" in ev.text:
         import re
-        from ..utils import panel_card_pref
         from ..wutheringwaves_charinfo import card_hash_index
         from ..wutheringwaves_charinfo.card_utils import get_char_id_and_name
 
@@ -160,12 +168,6 @@ async def send_config_ev(bot: Bot, ev: Event):
         if not await _ensure_group_admin(bot, ev, at_sender, "排除攻略"):
             return
 
-        from .guide_config import (
-            load_guide_config,
-            save_guide_config,
-            parse_provider_names,
-        )
-
         # 提取攻略提供方名称
         provider_text = ev.text.replace("排除攻略", "").strip()
 
@@ -197,8 +199,6 @@ async def send_config_ev(bot: Bot, ev: Event):
     elif "抽卡条件" in ev.text:
         if not await _ensure_group_admin(bot, ev, at_sender, "抽卡条件"):
             return
-
-        from .gacha_config import load_gacha_config, save_gacha_config, parse_gacha_min_value
 
         value_text = ev.text.replace("抽卡条件", "").strip()
         gacha_config = load_gacha_config()

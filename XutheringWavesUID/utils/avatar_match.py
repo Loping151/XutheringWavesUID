@@ -6,6 +6,7 @@ from typing import Dict, List, Optional
 from PIL import Image
 from gsuid_core.logger import logger
 
+from .image import pic_download_from_url
 from .resource.RESOURCE_PATH import AVATAR_PATH
 
 
@@ -155,8 +156,6 @@ async def match_role_icons_to_char_ids(
     """
     if _cv2 is None or _np is None:
         return []
-
-    from .image import pic_download_from_url
 
     char_ids: List[int] = []
     for icon_url in role_icons:

@@ -26,14 +26,14 @@ from .pagination import (
     paginate_group_rank,
     group_rank_empty_page_message,
 )
-from .rank_badge import draw_rank_badge, draw_bot_name_badge
+from ..utils.char_info_utils import get_rover_detail_map
+from .rank_badge import draw_rank_badge, paste_chain_badge, draw_bot_name_badge
 from .slash_rank import is_limited_5star
 from ..utils.util import hide_uid, get_version, build_uid_masker
 from .rank_avatar import get_avatar
 from ..utils.image import (
     RED,
     GREY,
-    CHAIN_COLOR,
     get_ICON,
     add_footer,
     get_waves_bg,
@@ -64,14 +64,18 @@ from ..utils.fonts.waves_fonts import (
     waves_font_44,
     waves_font_58,
 )
-from ..utils.resource.constant import SPECIAL_CHAR_RANK_MAP, randomize_special_char_id
+from ..utils.resource.constant import (
+    SPECIAL_CHAR_RANK_MAP,
+    randomize_special_char_id,
+    SPECIAL_CHAR,
+)
 from ..wutheringwaves_abyss.period import (
     MATRIX_BASE_TIMESTAMP,
     parse_rank_date,
     get_matrix_period_number,
     is_matrix_record_expired,
 )
-from ..utils.resource.RESOURCE_PATH import MATRIX_PATH
+from ..utils.resource.RESOURCE_PATH import MATRIX_PATH, PLAYER_PATH
 
 TEXT_PATH = Path(__file__).parent / "texture2d"
 
@@ -128,32 +132,6 @@ def _get_matrix_team_char_gold_count(teams: List[MatrixRankTeam]) -> int:
         for char_detail in team.char_detail
         if char_detail.chain >= 0 and is_limited_5star(char_detail.char_id)
     )
-
-
-def _paste_matrix_chain_badge(
-    avatar: Image.Image, chain_count: int, badge_size: int
-) -> None:
-    """把共鸣链色块完整贴在头像右下角，并让数字几何居中。"""
-    badge = Image.new(
-        "RGBA", (badge_size, badge_size), color=(255, 255, 255, 0)
-    )
-    badge_draw = ImageDraw.Draw(badge)
-    badge_draw.rectangle(
-        [0, 0, badge_size - 1, badge_size - 1],
-        fill=CHAIN_COLOR[chain_count] + (int(0.9 * 255),),
-    )
-    badge_draw.text(
-        (badge_size / 2, badge_size / 2),
-        str(chain_count),
-        "white",
-        waves_font_12,
-        "mm",
-    )
-    badge_pos = (
-        max(0, avatar.width - badge_size),
-        max(0, avatar.height - badge_size),
-    )
-    avatar.paste(badge, badge_pos, badge)
 
 
 def _matrix_team_label(char_ids: Optional[List[int]], char_chains: Optional[List[Optional[int]]] = None) -> str:
@@ -446,7 +424,7 @@ async def draw_all_matrix_rank_card(
                 char_avatar = char_avatar.resize((char_size, char_size))
 
                 if char_chain != -1:
-                    _paste_matrix_chain_badge(
+                    paste_chain_badge(
                         char_avatar,
                         char_chain,
                         20 if single_team else 15,
@@ -651,8 +629,6 @@ async def get_all_matrix_rank_info(
     team_key: Optional[Tuple[int, ...]] = None,
 ) -> List[MatrixRankListInfo]:
     """从本地获取所有用户的矩阵排行信息"""
-    from ..utils.resource.RESOURCE_PATH import PLAYER_PATH
-
     rankInfoList = []
 
     for user in users:
@@ -722,10 +698,6 @@ async def get_matrix_rank_token_condition(ev) -> Tuple[bool, Dict[Tuple[str, str
 
 async def get_role_chain_count(uid: str, role_id: int) -> int:
     """获取角色共鸣链数量, 漂泊者走 rover.json"""
-    from ..utils.char_info_utils import get_rover_detail_map
-    from ..utils.resource.constant import SPECIAL_CHAR, SPECIAL_CHAR_RANK_MAP
-    from ..utils.resource.RESOURCE_PATH import PLAYER_PATH
-
     try:
         if str(role_id) in SPECIAL_CHAR:
             temp = (await get_rover_detail_map(uid)).get(SPECIAL_CHAR_RANK_MAP[str(role_id)])
@@ -984,7 +956,7 @@ async def draw_matrix_rank_list(
                         char_id = team_info.char_ids[role_index]
                         chain_count = await get_role_chain_count(rankInfo.uid, char_id)
                         if chain_count != -1:
-                            _paste_matrix_chain_badge(
+                            paste_chain_badge(
                                 role_pic,
                                 chain_count,
                                 15,

@@ -3,6 +3,7 @@ from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 from gsuid_core.segment import MessageSegment
 
+from ..wutheringwaves_config import PREFIX
 from .guide import get_guide, get_matrix_guide
 from .draw_char import draw_char_wiki
 from .draw_echo import draw_wiki_echo
@@ -31,7 +32,7 @@ _PERIOD = (
     rf"第?(?:{_NUM})期|第(?:{_NUM})|[上下]一期|上+期?|下+期?"
     r"|本期|当期|这一?期|当前|[本这上下]赛季|往期|历史"
 )
-_INFO = r"信息|详情|情报|查询|一览|列表|配置|打法|buff|boss|怪物|敌人|xx"
+_INFO = r"信息|详情|情报|查询|一览|列表|配置|打法|buff|boss|怪物|敌人|信物|xx"
 _SEP = r"[\s,，、.。:：]*"
 
 
@@ -77,7 +78,7 @@ def _period_of(ev: Event) -> str:
 
 
 @sv_waves_guide.on_regex(
-    rf"^(?P<wiki_name>{PATTERN})(?P<wiki_type>共鸣链|共鳴鏈|gml|命座|天赋|天賦|技能|jn|图鉴|圖鑑|专武|武器|專武|wiki|介绍|介紹|回路|操作|机制|機制|jz)$",
+    rf"^(?!(?:长刃|迅刀|讯刀|佩枪|臂铠|臂甲|音感仪)武器$)(?P<wiki_name>{PATTERN}?)\s*(?P<wiki_type>共鸣链|共鳴鏈|gml|命座|天赋|天賦|技能|jn|图鉴|圖鑑|专武|武器|專武|wiki|介绍|介紹|回路|操作|机制|機制|jz)(?:介绍|介紹)?$",
     block=True,
     to_ai="""查询鸣潮角色/武器/声骸的 wiki 图（图鉴、共鸣链、技能、机制、专武介绍等）。
 
@@ -126,7 +127,6 @@ async def send_waves_wiki(bot: Bot, ev: Event):
             cand_img = await draw_char_wiki(cand_id, query_role_type)
             if isinstance(cand_img, str):
                 continue
-            from ..wutheringwaves_config import PREFIX
             cmd = f"{PREFIX}{cand_name}{query_role_type}"
             msg = f"[鸣潮] 你可能想查询【{cmd}】，已执行该指令"
             return await bot.send([msg, MessageSegment.image(cand_img)], at_sender=at_sender)
@@ -163,7 +163,6 @@ async def send_waves_wiki(bot: Bot, ev: Event):
                 cand_img = await draw_wiki_echo(cand_name)
             if isinstance(cand_img, str) or not cand_img:
                 continue
-            from ..wutheringwaves_config import PREFIX
             cmd = f"{PREFIX}{cand_name}介绍"
             msg = f"[鸣潮] 你可能想查询【{cmd}】，已执行该指令"
             return await bot.send([msg, MessageSegment.image(cand_img)], at_sender=at_sender)
@@ -178,7 +177,7 @@ async def send_waves_wiki(bot: Bot, ev: Event):
 
 @sv_waves_guide.on_fullmatch(("dps榜", "Dps榜", "DPS榜"), block=True)
 @sv_waves_guide.on_regex(
-    rf"^(?P<char>{PATTERN})(?:攻略|gl)$",
+    rf"^(?P<char>{PATTERN})\s*(?:攻略|教程|gl)$",
     block=True,
     to_ai="""查询某角色的攻略图（社区作者贡献的配装/共鸣链优先级/技能加点/伤害分析等）。
 

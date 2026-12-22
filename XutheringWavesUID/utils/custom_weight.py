@@ -22,6 +22,15 @@ import httpx
 from gsuid_core.logger import logger
 from gsuid_core.data_store import get_res_path
 
+from . import name_convert as nc
+from .constants import WAVES_GAME_ID
+from .name_convert import easy_id_to_name
+from .player_store import read_player_json
+from .resource.RESOURCE_PATH import PLAYER_PATH
+from .database.models import WavesUser, WavesBind
+from ..wutheringwaves_config import WutheringWavesConfig
+from .database.waves_custom_weight import WavesCustomWeight, WavesGroupWeight
+
 CW_PATTERN = r"[cC][wW]_[0-9a-zA-Z]{8}"
 WS_PATTERN = r"[wW][sS]_[0-9a-zA-Z]{8}"
 CW_RE = re.compile(CW_PATTERN)
@@ -187,8 +196,6 @@ def _build_signatures(nc) -> Dict[str, str]:
 def signature_weapon(cid) -> Optional[str]:
     """专武: 武器别名里「角色名/别名+专武」, 与权重站一致。"""
     global _sig
-    from . import name_convert as nc
-
     nc.ensure_data_loaded()
     src = (nc.weapon_alias_data, nc.char_alias_data, nc.id2name)
     if _sig[0] is None or any(a is not b for a, b in zip(_sig[0], src)):
@@ -218,8 +225,6 @@ def role_code(role) -> Optional[str]:
 
 def _config(key: str, default):
     try:
-        from ..wutheringwaves_config import WutheringWavesConfig
-
         v = WutheringWavesConfig.get_config(key).data
         return default if v is None or v == "" else v
     except Exception:
@@ -393,8 +398,6 @@ def calc_of(w: dict) -> dict:
 
 def char_name_of(cid) -> str:
     try:
-        from .name_convert import easy_id_to_name
-
         return easy_id_to_name(str(cid), str(cid)) or str(cid)
     except Exception:
         return str(cid)
@@ -465,9 +468,6 @@ def _heat_uploader():
 
 
 async def _login_bound(uid: str, user_id: str, bot_id: str) -> bool:
-    from .constants import WAVES_GAME_ID
-    from .database.models import WavesUser
-
     try:
         user = await WavesUser.select_waves_user(uid, user_id, bot_id, game_id=WAVES_GAME_ID)
     except Exception:
@@ -477,9 +477,6 @@ async def _login_bound(uid: str, user_id: str, bot_id: str) -> bool:
 
 async def role_codes(uid) -> Dict[str, Optional[str]]:
     """该 UID 本地面板缓存里各角色当前的配置码(rawData 只有当前属性的漂泊者, 其余在 rover.json)。"""
-    from .player_store import read_player_json
-    from .resource.RESOURCE_PATH import PLAYER_PATH
-
     roles = list(await read_player_json(PLAYER_PATH / str(uid) / "rawData.json") or [])
     rover = await read_player_json(PLAYER_PATH / str(uid) / "rover.json")
     if isinstance(rover, dict):
@@ -521,15 +518,11 @@ def report_settings(row) -> None:
 
 
 async def save_settings(row) -> None:
-    from .database.waves_custom_weight import WavesCustomWeight
-
     await WavesCustomWeight.save_row(row)
     report_settings(row)
 
 
 async def clear_settings(row) -> None:
-    from .database.waves_custom_weight import WavesCustomWeight
-
     await WavesCustomWeight.delete_row(row.user_id, row.bot_id, row.uid)
     row.sub_id, row.sub_hash = "", ""
     row.set_maps(weights={}, sub_items={})
@@ -692,8 +685,6 @@ async def sync_personal(row) -> List[str]:
 
 
 async def sync_group(row) -> List[str]:
-    from .database.waves_custom_weight import WavesGroupWeight
-
     if not row or not row.sub_id:
         return []
     res = await check_sub(row.sub_id, row.sub_hash)
@@ -732,15 +723,11 @@ async def _load_choices(picks: List[Tuple[str, FrozenSet[str], str, str]], plan:
 
 async def bound_uid(ev) -> Optional[str]:
     """个人设置按 xwuid 当前绑定的 UID 取。"""
-    from .database.models import WavesBind
-
     return await WavesBind.get_uid_by_game(ev.user_id, ev.bot_id)
 
 
 async def build_plan(ev, char_ids: Optional[Iterable] = None, explicit: Optional[str] = None, rank: bool = False, uid: Optional[str] = None) -> WeightPlan:
     """按优先级解析本条指令要用的权重。char_ids=None 表示全部已设置的角色。"""
-    from .database.waves_custom_weight import WavesCustomWeight, WavesGroupWeight
-
     plan = WeightPlan()
     if not enabled():
         if explicit:

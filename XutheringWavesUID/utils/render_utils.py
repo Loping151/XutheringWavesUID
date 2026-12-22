@@ -12,7 +12,8 @@ from gsuid_core.logger import logger
 from gsuid_core.config import core_config, CONFIG_DEFAULT
 from gsuid_core.app_life import app as fastapi_app
 from fastapi.staticfiles import StaticFiles
-from .resource.RESOURCE_PATH import TEMP_PATH
+from .image import pic_download_from_url
+from .resource.RESOURCE_PATH import TEMP_PATH, BAKE_PATH
 from ..wutheringwaves_config.wutheringwaves_config import WutheringWavesConfig
 from ..wutheringwaves_config.config_default import CONFIG_DEFAULT as WW_CONFIG_DEFAULT
 
@@ -455,8 +456,6 @@ async def get_image_b64_with_cache(
         return ""
 
     try:
-        from .image import pic_download_from_url
-        from .resource.RESOURCE_PATH import BAKE_PATH
         from PIL import Image
         from io import BytesIO
 

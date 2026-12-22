@@ -14,6 +14,11 @@ from gsuid_core.logger import logger
 
 from core_kuro.api import (get_public_ip as get_public_ip, generate_random_string as generate_random_string, send_master_info as send_master_info, send_master_info_maintenance as send_master_info_maintenance, timed_async_cache as timed_async_cache)
 
+from .constants import WAVES_GAME_ID
+from .database.models import WavesUser
+from .safety import generate_dynamic_version
+from ..version import XutheringWavesUID_version
+
 F = TypeVar("F", bound=Callable[..., Coroutine[Any, Any, Any]])
 
 
@@ -91,8 +96,6 @@ async def get_hide_uid_pref(uid: str, user_id: str, bot_id: str, game_id=None) -
     渲染入口在自己拿 ck 之外多一次 SELECT, 换来 hide_uid 可以纯按入参决策、
     避免反向查 + cache 多实例不同步的坑。
     """
-    from .database.models import WavesUser
-    from .constants import WAVES_GAME_ID
     try:
         user = await WavesUser.select_waves_user(uid, user_id, bot_id, game_id=game_id or WAVES_GAME_ID)
         return user.hide_uid_self_value if user else ""
@@ -188,11 +191,7 @@ def format_with_defaults(desc: str, params: List[Any], default_value: str = "N/A
 
 
 def get_version(dynamic: bool = False, **kwargs):
-    from ..version import XutheringWavesUID_version
-
     if dynamic:
-        from .safety import generate_dynamic_version
-
         dynamic_version = generate_dynamic_version(**kwargs)
         return XutheringWavesUID_version + dynamic_version
 

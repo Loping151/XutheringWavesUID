@@ -1,7 +1,9 @@
-"""矩阵队伍参数解析: 三个角色名/别名, 或三字首字缩写 (如 爱达千); 角色前可加共鸣链 (如 6爱0达0千)。"""
+"""队伍参数解析: 三个角色名/别名, 或首字缩写 (如 爱达千); 每名角色前或后可带筛选 (如 6爱0达0千、65爱01达0千)。"""
 
 import re
-from typing import Dict, List, Tuple, Optional
+from dataclasses import dataclass
+from itertools import product
+from typing import Set, Dict, List, Tuple, Union, Iterator, Optional
 
 from .name_convert import (
     get_all_char_id,
@@ -10,14 +12,14 @@ from .name_convert import (
     char_name_to_char_id,
     alias_to_char_name_optional,
 )
+from .rank_cond import COND_PATTERN, RankCond, parse_rank_cond
 from .ascension.char import get_char_model
 from .resource.constant import SPECIAL_CHAR_INITIAL, SPECIAL_CHAR_RANK_MAP
 
 TEAM_SIZE = 3
 
 _SEP = re.compile(r"[\s,，、/|]+")
-_INITIAL = re.compile(r"[0-6]?\D")
-_CHAIN_PREFIX = re.compile(r"^([0-6])?(\D.*)$")
+_MEMBER_COND = re.compile(rf"({COND_PATTERN}|(?<!\d)[0-6](?!\d))")
 _FORMAT_HINT = f"请输入{TEAM_SIZE}个角色名, 或{TEAM_SIZE}字首字缩写(如: 爱达千、6爱达千)"
 _NOT_FOUND_HINT = "未找到指定角色，请检查输入！"
 
@@ -39,9 +41,12 @@ def _get_initial_index() -> Dict[str, List[int]]:
             if not name:
                 continue
             mapped_id = int(SPECIAL_CHAR_RANK_MAP.get(char_id, char_id))
-            char_ids = index.setdefault(name[0], [])
-            if mapped_id not in char_ids:
-                char_ids.append(mapped_id)
+            # 秧秧·玄翎 秧/玄、陆·赫斯 陆/赫 都收; 漂泊者的属性字走 SPECIAL_CHAR_INITIAL
+            parts = [name] if char_id in SPECIAL_CHAR_RANK_MAP else name.split("·")
+            for part in parts:
+                char_ids = index.setdefault(part[0], [])
+                if mapped_id not in char_ids:
+                    char_ids.append(mapped_id)
         for initial, rover_id in SPECIAL_CHAR_INITIAL.items():
             char_ids = index.setdefault(initial, [])
             if rover_id not in char_ids:
@@ -113,26 +118,156 @@ def split_team_and_page(text: Optional[str]) -> Tuple[str, Optional[str]]:
     return " ".join(tokens), page
 
 
+@dataclass
+class _Run:
+    """一段连写的角色名, 及其首名/末名带的筛选"""
+
+    text: str
+    first: str = ""
+    last: str = ""
+
+
+def _attach(items: List[Union[str, _Run]]) -> Optional[Tuple[List[_Run], str]]:
+    """把筛选(str)归到相邻的角色名, 返回 (角色段, 末尾单独的筛选)。筛选都在名后时归前一名, 否则归后一名。"""
+    conds = [i for i, item in enumerate(items) if isinstance(item, str)]
+    tail, after = "", False
+    if conds and conds[-1] == len(items) - 1:
+        after = conds[0] != 0 and len(conds) > 1
+        if not after:
+            tail = items[conds.pop()]
+    for i in conds:
+        run = items[i - 1 if after else i + 1]
+        if isinstance(run, str) or (run.last if after else run.first):
+            return None
+        if after:
+            run.last = items[i]
+        else:
+            run.first = items[i]
+    return [item for item in items if isinstance(item, _Run)], tail
+
+
+def _split_runs(text: str) -> Optional[Tuple[List[_Run], str]]:
+    chunks = [t for t in _SEP.split(text) if t]
+    items: List[Union[str, _Run]] = []
+    for chunk in chunks:
+        if len(chunk) > 1 and _token_candidates(chunk):
+            items.append(_Run(chunk))
+            continue
+        parts = [
+            part if i % 2 else _Run(part) for i, part in enumerate(_MEMBER_COND.split(chunk)) if part
+        ]
+        if len(chunks) > 1 and len(parts) > 1:
+            attached = _attach(parts)
+            if not attached or not attached[0] or (attached[1] and attached[0][-1].last):
+                return None
+            parts, tail = attached
+            parts[-1].last = parts[-1].last or tail
+        items += parts
+    attached = _attach(items)
+    if not attached or not attached[0] or (attached[1] and not re.fullmatch(COND_PATTERN, attached[1])):
+        return None
+    return attached
+
+
+def _split_names(text: str, count: int) -> Iterator[List[str]]:
+    if count == 1:
+        yield [text]
+        return
+    for end in range(1, len(text) - count + 2):
+        if _token_candidates(text[:end]):
+            for rest in _split_names(text[end:], count - 1):
+                yield [text[:end], *rest]
+
+
+def _members(runs: List[_Run]) -> Iterator[Tuple[List[str], List[RankCond], bool]]:
+    """拆成三名角色的各种读法: (角色写法, 各自的筛选, 是否三段写法或首字缩写)"""
+    spelled = len(runs) == TEAM_SIZE or sum(len(run.text) for run in runs) == TEAM_SIZE
+    for counts in product(range(1, TEAM_SIZE + 1), repeat=len(runs)):
+        if sum(counts) != TEAM_SIZE:
+            continue
+        for parts in product(*(_split_names(run.text, n) for run, n in zip(runs, counts))):
+            names, conds = [], []
+            for run, part in zip(runs, parts):
+                tokens = [""] * len(part)
+                tokens[0] = run.first
+                if run.last:
+                    if tokens[-1]:
+                        return
+                    tokens[-1] = run.last
+                names += part
+                conds += [RankCond(int(c)) if len(c) == 1 else parse_rank_cond(c) for c in tokens]
+            yield names, conds, spelled
+
+
+def _find_board(
+    candidates: List[Set[int]], boards: Dict[int, List[Tuple[int, ...]]]
+) -> Optional[Tuple[int, int, List[int]]]:
+    """返回 (主C, 队伍序号, 三名角色 id 按写的顺序); 几个主C 都有这队时取写在最前的"""
+    for i, ids in enumerate(candidates):
+        first, second = candidates[:i] + candidates[i + 1 :]
+        for main in sorted(ids):
+            for index, mates in enumerate(boards.get(main, [])):
+                a, b = (int(SPECIAL_CHAR_RANK_MAP.get(str(mate), mate)) for mate in mates)
+                if a in first and b in second:
+                    order = list(mates)
+                elif b in first and a in second:
+                    order = list(mates[::-1])
+                else:
+                    continue
+                order.insert(i, main)
+                return main, index, order
+    return None
+
+
+def match_team(text: str, boards: Dict[int, List[Tuple[int, ...]]]) -> Optional[Tuple[int, int, Dict[int, RankCond]]]:
+    """在 {主C: [队友, ...]} 里找三人相同的队伍, 不分先后, 返回 (主C, 序号, {角色: 筛选})。
+
+    首字对应多个角色时以有的队伍为准; 末尾单独的筛选归主C。
+    不是队伍写法返回 None; 是队伍但没有对应的榜时序号为 -1, 主C 取写在最前的有榜角色(没有则 0)。
+    """
+    split = _split_runs((text or "").strip())
+    if not split or len(split[0]) > TEAM_SIZE:
+        return None
+    runs, tail = split
+    if len(runs) == 1 and _token_candidates(runs[0].text):
+        return None
+
+    miss = None
+    for names, conds, spelled in _members(runs):
+        candidates = [{int(SPECIAL_CHAR_RANK_MAP.get(str(i), i)) for i in _token_candidates(name)} for name in names]
+        if not all(candidates):
+            continue
+        hit = _find_board(candidates, boards)
+        if hit:
+            main, index, order = hit
+            limits = dict(zip(order, conds))
+            if tail and not limits[main].active:
+                limits[main] = parse_rank_cond(tail)
+            return main, index, {char_id: cond for char_id, cond in limits.items() if cond.active}
+        if spelled and miss is None:
+            miss = next((main for ids in candidates for main in sorted(ids) if main in boards), 0), -1, {}
+    return miss
+
+
 def parse_matrix_team(text: str) -> Tuple[List[int], List[Optional[int]], Optional[str]]:
     """返回 (char_ids, 各角色共鸣链筛选, 错误提示); 均为空表示未传队伍参数, 链为 None 表示不限。"""
     text = (text or "").strip()
     if not text:
         return [], [], None
 
-    tokens = [t for t in _SEP.split(text) if t]
-    initials = _INITIAL.findall(tokens[0]) if len(tokens) == 1 else []
-    abbreviated = len(initials) == TEAM_SIZE and "".join(initials) == tokens[0]
-    if abbreviated:
-        tokens = initials
-    matches = [_CHAIN_PREFIX.match(t) for t in tokens]
-    if len(tokens) != TEAM_SIZE or not all(matches):
+    split = _split_runs(text)
+    if not split or split[1] or len(split[0]) > TEAM_SIZE:
         return [], [], _FORMAT_HINT
-
-    chains = [int(m.group(1)) if m.group(1) else None for m in matches]
-    char_ids, err = _resolve_tokens([m.group(2) for m in matches])
+    member = next((m for m in _members(split[0]) if m[2]), None)
+    if not member:
+        return [], [], _FORMAT_HINT
+    names, conds, _ = member
+    if any(cond.signature_reson is not None for cond in conds):
+        return [], [], "矩阵排行只能按共鸣链筛选(如: 6爱0达0千)"
+    char_ids, err = _resolve_tokens(names)
     if err:
-        return [], [], _FORMAT_HINT if abbreviated else err
+        return [], [], _FORMAT_HINT if all(len(name) == 1 for name in names) else err
 
     if len(set(char_ids)) != TEAM_SIZE:
         return [], [], "队伍中出现重复角色"
-    return char_ids, chains, None
+    return char_ids, [cond.chain for cond in conds], None

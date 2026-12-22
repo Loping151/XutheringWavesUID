@@ -28,6 +28,14 @@ from .auth import (
     require_auth_strict,
     require_same_origin,
 )
+from .preview import (
+    rank_layer_bytes,
+    render_panel_layers,
+    render_mr_layers,
+    render_panel_preview,
+    render_mr_preview,
+    render_rank_preview,
+)
 from . import storage as st
 from ...utils.image_meta import (
     MAX_CROP_DIM as _MAX_CROP_DIM,
@@ -46,6 +54,7 @@ from ...utils.pile_offset import (
     offset_dict,
     write_rank_offset,
 )
+from ...utils.name_convert import easy_id_to_name
 
 
 _STATIC_DIR = Path(__file__).parent / "static"
@@ -187,7 +196,6 @@ async def api_images(type: str, char_id: str, _: str = Depends(auth_or_guest)):
         raise HTTPException(400, "invalid type or char_id")
     if not folder.exists():
         return {"type": type, "char_id": char_id, "images": []}
-    from ...utils.name_convert import easy_id_to_name
     images = st.list_images(type, char_id)
     return {
         "type": type,
@@ -672,7 +680,6 @@ async def api_rank_layer(
     纯素材输出, 不走预览限速; 调偏移时全在浏览器本地合成。"""
     if kind not in _RANK_LAYERS:
         raise HTTPException(400, "invalid kind")
-    from .preview import rank_layer_bytes
 
     pile: Optional[Path] = None
     if kind == "pile":
@@ -697,7 +704,6 @@ _dup_scan_lock = asyncio.Lock()
 
 def _scan_all_duplicates(threshold: float) -> List[dict]:
     """遍历所有自定义图角色目录, 各目录内分组查重 (复用 find_duplicate_groups_in_dir)。"""
-    from ...utils.name_convert import easy_id_to_name
     from ...wutheringwaves_charinfo.card_hash_index import compute_hash
     from ...wutheringwaves_charinfo.card_utils import find_duplicate_groups_in_dir
 
@@ -828,7 +834,6 @@ async def api_panel_layers(
     current = st.find_tmp_file(token)
     if current is None:
         raise HTTPException(404, "tmp not found")
-    from .preview import render_panel_layers
     layers = await render_panel_layers(char_id, current)
     if layers is None:
         raise HTTPException(500, "preview empty")
@@ -853,7 +858,6 @@ async def api_mr_layers(
     current = st.find_tmp_file(token)
     if current is None:
         raise HTTPException(404, "tmp not found")
-    from .preview import render_mr_layers
     layers = await render_mr_layers(char_id, current, use_html=renderer != "pil", role_kind=type)
     if layers is None:
         raise HTTPException(500, "preview empty")
@@ -878,7 +882,6 @@ async def api_preview(
     访客不渲染 (走 require_auth), 避免占用 Playwright/CPU 资源。
     """
     check_preview_rate(request)
-    from .preview import render_panel_preview, render_mr_preview, render_rank_preview
 
     target = st.safe_target_image(type, char_id, name)
     if target is None or not target.is_file():

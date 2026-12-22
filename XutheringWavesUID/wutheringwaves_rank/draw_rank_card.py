@@ -18,7 +18,8 @@ from .pagination import (
     group_rank_empty_page_message,
     paginate_group_rank,
 )
-from ._permissions import get_rank_token_condition, filter_active_group_users
+from ..utils.custom_weight import current_plan
+from ._permissions import get_group_uids, get_rank_token_condition, filter_active_group_users
 from ..utils.util import build_uid_masker
 from ..utils.image import (
     RED,
@@ -41,6 +42,7 @@ from ..utils.calculate import (
     get_calc_map,
     calc_phantom_score,
     get_total_score_bg,
+    get_builtin_calc_map,
 )
 from ..utils.name_convert import alias_to_char_name, char_name_to_char_id
 from ..utils.ascension.sonata import detect_combo_sonata
@@ -272,12 +274,7 @@ async def draw_rank_img(
 
     if rank_type == "综合评分":
         from .draw_all_rank_card import draw_all_rank_card
-        users = await WavesBind.get_group_all_uid(ev.group_id)
-        member_uids = []
-        for u in users or []:
-            if u.uid:
-                member_uids.extend(u.uid.split("_"))
-        member_uids = list(dict.fromkeys(member_uids))
+        member_uids = await get_group_uids(ev)
         if not member_uids:
             return f"[鸣潮] 群【{ev.group_id}】暂无面板数据\n请【登录】并【{PREFIX}刷新单角色面板】后再使用"
         return await draw_all_rank_card(
@@ -583,9 +580,6 @@ def rank_standard(char_id, char_name: str = "", unit: str = "声骸分数", font
 
 def rank_template_label(char_id, char_name: str = "") -> str:
     """排行图上标注的评分模板: 自定义权重 > 内置模板名; 有条件权重时注明共几个。"""
-    from ..utils.custom_weight import current_plan
-    from ..utils.calculate import get_builtin_calc_map
-
     plan = current_plan()
     label = plan.label_for(char_id) if plan else None
     if not label:

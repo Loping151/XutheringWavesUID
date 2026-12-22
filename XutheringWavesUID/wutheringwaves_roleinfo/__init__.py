@@ -19,7 +19,7 @@ waves_skin_info = SV("waves收藏图鉴", priority=2)
 
 
 @waves_role_info.on_fullmatch(
-    with_refresh_alias(("查询", "卡片", "kp", "名片", "角色卡片")),
+    with_refresh_alias(("查询", "卡片", "kp", "名片", "角色卡片", "基本信息卡片")),
     block=True,
     to_ai="""查询自己的鸣潮账号总览卡片（等级 / 活跃天数 / 已激活角色数 / 探索进度等基本信息）。
 
@@ -83,7 +83,7 @@ async def send_skin_info(bot: Bot, ev: Event):
     await bot.send(im)  # type: ignore
 
 
-@waves_role_info.on_fullmatch(("积分", "伴行", "伴行积分"), block=True)
+@waves_role_info.on_fullmatch(("积分", "jf", "伴行", "伴行积分"), block=True)
 async def send_score_info(bot: Bot, ev: Event):
     logger.info("[鸣潮·角色信息] 开始执行[伴行积分]")
     user_id = ruser_id(ev)

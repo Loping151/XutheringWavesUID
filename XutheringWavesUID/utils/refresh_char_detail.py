@@ -11,14 +11,15 @@ from gsuid_core.models import Event
 
 from .hint import error_reply
 from .at_help import safe_sender_avatar
+from .custom_weight import builtin_only, activate
 from .util import get_hide_uid_pref, get_version, hide_uid, resolve_hide_uid
 from .api.model import RoleList, AccountBaseInfo, OwnedRoleInfoResponse
 from .waves_api import waves_api
 from .resource.constant import SPECIAL_CHAR_INT_ALL, SPECIAL_CHAR_RANK_MAP
 from .error_reply import WAVES_CODE_101, WAVES_CODE_102
 from .queues.const import QUEUE_SCORE_RANK
-from .queues.queues import push_item
-from .expression_ctx import WavesCharRank, get_waves_char_rank, _compute_one_char_rank
+from .queues.queues import run_item
+from .expression_ctx import WavesCharRank, role_box, get_waves_char_rank, _compute_one_char_rank
 from ..wutheringwaves_config import PREFIX, WutheringWavesConfig
 from .resource.RESOURCE_PATH import PLAYER_PATH, CACHE_PATH
 from .char_info_utils import get_all_roleid_detail_info_int
@@ -160,6 +161,7 @@ async def send_card(
     waves_data: Optional[List] = None,
     sender_avatar: str = "",
     bot_id: str = "",
+    uploads: Optional[List[asyncio.Task]] = None,
 ):
     WavesToken = WutheringWavesConfig.get_config("WavesToken").data
     if not WavesToken:
@@ -204,15 +206,14 @@ async def send_card(
             meta["sender_avatar"] = sender_avatar
         return meta
 
-    # 全量刷新不算综合评分, 仅单角色刷新时算; 后台上传不阻塞出图
-    async def _upload_rank():
-        from .custom_weight import activate
-
+    # 全量刷新不算综合评分, 仅单角色刷新时算; 后台上传不阻塞出图, 返回是否已入库
+    async def _upload_rank() -> bool:
         activate(None)
         try:
             if len(waves_data) == 1:
+                box = role_box(save_data)
                 results = await asyncio.gather(
-                    *(asyncio.to_thread(_compute_one_char_rank, rd, True, True) for rd in waves_data),
+                    *(asyncio.to_thread(_compute_one_char_rank, rd, True, True, box) for rd in waves_data),
                     return_exceptions=True,
                 )
                 ranks = [r for r in results if isinstance(r, WavesCharRank)]
@@ -220,15 +221,18 @@ async def send_card(
                 if errs:
                     logger.warning(f"[鸣潮·评分] 综合评分计算失败 uid={uid}: {errs[0]!r}")
             else:
-                ranks = await get_waves_char_rank(uid, save_data, True, need_overall_score=False)
+                ranks = await get_waves_char_rank(uid, save_data, True, need_overall_score=False, with_teams=True)
             if ranks:
-                push_item(QUEUE_SCORE_RANK, _build_meta(ranks))
+                return True in await run_item(QUEUE_SCORE_RANK, _build_meta(ranks))
         except Exception as e:
             logger.warning(f"[鸣潮·评分] 排行上传失败 uid={uid}: {e}")
+        return False
 
     task = asyncio.create_task(_upload_rank())
     _BG_TASKS.add(task)
     task.add_done_callback(_BG_TASKS.discard)
+    if uploads is not None:
+        uploads.append(task)
 
 
 async def save_card_info(
@@ -242,6 +246,7 @@ async def save_card_info(
     sender_avatar: str = "",
     is_self: bool = True,
     bot_id: str = "",
+    uploads: Optional[List[asyncio.Task]] = None,
 ):
     if len(waves_data) == 0:
         return
@@ -292,7 +297,7 @@ async def save_card_info(
         except Exception as e:
             logger.warning(f"[鸣潮·角色状态] refresh 状态记录失败 uid={uid}: {e}")
 
-    await send_card(uid, user_id, save_data, is_self_ck, token, role_info, waves_data, sender_avatar, bot_id)
+    await send_card(uid, user_id, save_data, is_self_ck, token, role_info, waves_data, sender_avatar, bot_id, uploads)
 
     if rawdata_corrupt:
         logger.error(f"[鸣潮·角色状态] rawData 读取失败, 跳过保存以防覆盖 {path}")
@@ -320,8 +325,6 @@ async def save_card_info(
                 logger.exception("[鸣潮·角色状态] save rover.json failed:", e)
 
     # 保存charListData.json（角色评分缓存）—— 只算本次变更的角色, 未变更角色 score 不变
-    from .custom_weight import builtin_only
-
     with builtin_only():
         waves_char_rank = await get_waves_char_rank(uid, list(refresh_update.values()), True)
 
@@ -398,7 +401,6 @@ async def save_char_list_cache(uid: str, waves_char_rank: Optional[List[WavesCha
             load_char_list_data,
             save_char_list_data,
         )
-        from .resource.constant import SPECIAL_CHAR_RANK_MAP
 
         # 加载现有的角色评分数据
         existing_char_list_data = await load_char_list_data(uid)
@@ -446,7 +448,9 @@ async def refresh_char(
     refresh_type: Union[str, List[str]] = "all",
     is_self: bool = True,
     is_silent_diff: bool = False,
+    uploads: Optional[List[asyncio.Task]] = None,
 ) -> Union[str, List]:
+    """uploads 收集本次的面板上传任务, 任务结果为是否已入库"""
     waves_datas = []
     if not ck:
         is_self_ck, ck = await waves_api.get_ck_result(uid, user_id, ev.bot_id)
@@ -617,6 +621,7 @@ async def refresh_char(
         sender_avatar=sender_avatar,
         is_self=is_self,
         bot_id=ev.bot_id,
+        uploads=uploads,
     )
 
     if refresh_type == "all" and is_self_ck and waves_datas:

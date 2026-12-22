@@ -7,6 +7,7 @@ from gsuid_core.models import Event
 
 from ..utils.hint import error_reply
 from ..utils.button import WavesButton
+from ..utils.team_query import parse_matrix_team, split_team_and_page
 from ..utils.at_help import ruser_id, is_intl_uid, intl_unavailable_msg
 from .draw_slash_card import draw_slash_img
 from .draw_matrix_card import draw_matrix_img
@@ -26,13 +27,16 @@ sv_waves_rank_matrix = SV("waves矩阵总排行", priority=0)
 sv_waves_rank_matrix_list = SV("waves矩阵排行", priority=0)
 
 
+_MATRIX_BOARD = r"(?:(?:矩阵|jz)(?:单队|队伍)?|单队(?:矩阵)?)"
+_MATRIX_TEAM = r"(?!单队|队伍|群|总)[一-鿿·\d\s,，、/|]{3,20}?"
+
+
 def _is_matrix_single_team_command(ev: Event) -> bool:
     return "单队" in ev.raw_text or "队伍" in ev.raw_text or "dd" in ev.raw_text or "dw" in ev.raw_text
 
 
 def _parse_matrix_rank_args(ev: Event, strict: bool):
     """返回 (char_ids, 各角色共鸣链筛选, page, 错误提示); strict=False 时队伍解析失败按无队伍参数处理"""
-    from ..utils.team_query import parse_matrix_team, split_team_and_page
     from ..wutheringwaves_rank.pagination import normalize_rank_page
 
     team_text, tail_page = split_team_and_page(ev.regex_dict.get("team"))
@@ -77,6 +81,8 @@ _SLASH_KEYWORDS = (
     "海墟",
     "海虚",
     "海旭",
+    "海嘘",
+    "海域",
     "冥歌海墟",
     "查询冥海",
     "查询无尽",
@@ -287,11 +293,11 @@ async def send_waves_matrix_info(bot: Bot, ev: Event):
 
 
 @sv_waves_rank_slash.on_regex(
-    r"^(?:无尽总排行|wjzph|wjzpm|无尽总排行榜|冥海总排行|冥海总排行榜)(?P<pages>\d+)?$",
+    r"^(?:(?:无尽|冥海|(?:海墟|海虚|hx)(?:无尽)?)总(?:排行榜|排行|排名)|(?:wj|hx)z(?:ph|pm))(?P<pages>\d+)?$",
     block=True,
     to_ai='''查询全体冥歌海墟无尽层总排行（跨群）。
 
-当用户问「无尽总排行 / 冥海总排行」时调用。
+当用户问「无尽总排行 / 海墟总排行 / 冥海总排行」时调用。
 
 Args:
     text: 可在命令末尾加页码。例: "无尽总排行2"。
@@ -307,11 +313,11 @@ async def send_waves_rank_slash_info(bot: Bot, ev: Event):
 
 
 @sv_waves_rank_slash_list.on_regex(
-    r"^(?:无尽排行|wjph|wjpm|无尽排行榜|无尽排名|无尽群排行|无尽群排行榜|无尽群排名|群无尽排行|群无尽排名)(?P<pages>\d+)?$",
+    r"^(?:群?(?:无尽|冥海|(?:海墟|海虚|hx)(?:无尽)?)群?(?:排行榜|排行|排名)|(?:wj|hx)(?:ph|pm))(?P<pages>\d+)?$",
     block=True,
     to_ai='''查询本群冥歌海墟无尽层排行，仅群聊可用。
 
-当用户在群里问「群里谁海墟最强 / 无尽排行」时调用。私聊会被拒绝。
+当用户在群里问「群里谁海墟最强 / 无尽排行 / 海墟排行」时调用。私聊会被拒绝。
 
 Args:
     text: 可在命令末尾加页码。例: "无尽排行2"。
@@ -329,7 +335,11 @@ async def send_waves_rank_slash_list_info(bot: Bot, ev: Event):
 
 
 @sv_waves_rank_matrix.on_regex(
-    r"^(?:矩阵总排行|jzzph|jzzpm|jzddzph|jzddzpm|jzdwzph|jzdwzpm|矩阵总排行榜|矩阵总榜|矩阵单队总排行|矩阵单队总排行榜|矩阵队伍总排行|矩阵队伍总排行榜)(?P<pages>\d+(?![一-鿿]))?(?P<team>[\s,，、/|]*[一-鿿\d][\s\S]*)?$",
+    (
+        rf"^(?:{_MATRIX_BOARD}总(?:排行榜|排行|排名)|矩阵总榜|(?:矩阵|jz(?:dd|dw)?)z(?:ph|pm))(?P<pages>\d+(?![一-鿿]))?(?P<team>[\s,，、/|]*[一-鿿\d][\s\S]*)?$",
+        rf"^矩阵(?P<team>{_MATRIX_TEAM})(?:单队|队伍)?总(?:排行榜|排行|排名)(?P<pages>\d+)?$",
+        rf"^(?P<team>{_MATRIX_TEAM})矩阵(?:单队|队伍)?总(?:排行榜|排行|排名)(?P<pages>\d+)?$",
+    ),
     block=True,
     to_ai='''查询全体终焉矩阵积分总排行（跨群）。
 
@@ -338,7 +348,7 @@ async def send_waves_rank_slash_list_info(bot: Bot, ev: Event):
 Args:
     text: 可加页码（命令后或末尾均可）。带三个角色名 / 三字首字缩写时只排该队伍（顺序无关、buff 不限）。
         角色前加数字按该角色共鸣链筛选，如 "6爱达千" = 爱弥斯 6 链、另两人不限。
-        例: "矩阵总排行2"、"矩阵单队总排行 今汐 折枝 守岸人"、"矩阵单队总排行 6爱0达0千 2"。
+        例: "矩阵总排行2"、"爱达千矩阵总排行"、"矩阵单队总排行 今汐 折枝 守岸人"、"矩阵单队总排行 6爱0达0千 2"。
 ''',
 )
 async def send_waves_rank_matrix_info(bot: Bot, ev: Event):
@@ -362,7 +372,11 @@ async def send_waves_rank_matrix_info(bot: Bot, ev: Event):
 
 
 @sv_waves_rank_matrix_list.on_regex(
-    r"^(?:矩阵排行|jzph|jzpm|jzddph|jzddpm|jzdwph|jzdwpm|矩阵排行榜|矩阵排名|矩阵群排行|矩阵群排行榜|矩阵群排名|群矩阵排行|群矩阵排名|群矩阵|矩阵单队排行|矩阵单队排行榜|矩阵单队群排行|矩阵单队群排行榜|jzddqph|矩阵队伍排行|矩阵队伍排行榜|矩阵队伍群排行|矩阵队伍群排行榜|jzdwqph)(?P<pages>\d+(?![一-鿿]))?(?P<team>[\s,，、/|]*[一-鿿\d][\s\S]*)?$",
+    (
+        rf"^(?:群?{_MATRIX_BOARD}群?(?:排行榜|排行|排名)|群矩阵|jz(?:dd|dw)?q?(?:ph|pm))(?P<pages>\d+(?![一-鿿]))?(?P<team>[\s,，、/|]*[一-鿿\d][\s\S]*)?$",
+        rf"^矩阵(?P<team>{_MATRIX_TEAM})(?:单队|队伍)?群?(?:排行榜|排行|排名)(?P<pages>\d+)?$",
+        rf"^(?P<team>{_MATRIX_TEAM})矩阵(?:单队|队伍)?群?(?:排行榜|排行|排名)(?P<pages>\d+)?$",
+    ),
     block=True,
     to_ai='''查询本群终焉矩阵积分排行，仅群聊可用。
 
@@ -371,7 +385,7 @@ async def send_waves_rank_matrix_info(bot: Bot, ev: Event):
 Args:
     text: 可加页码（命令后或末尾均可）。带三个角色名 / 三字首字缩写时只排该队伍（顺序无关、buff 不限）。
         角色前加数字按该角色共鸣链筛选，如 "6爱达千" = 爱弥斯 6 链、另两人不限。
-        例: "矩阵排行2"、"矩阵单队排行 今汐 折枝 守岸人"、"矩阵单队排行 6爱0达0千 2"。
+        例: "矩阵排行2"、"爱达千矩阵排行"、"矩阵单队排行 今汐 折枝 守岸人"、"矩阵单队排行 6爱0达0千 2"。
 ''',
 )
 async def send_waves_rank_matrix_list_info(bot: Bot, ev: Event):

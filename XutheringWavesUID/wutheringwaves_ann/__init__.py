@@ -22,6 +22,7 @@ from ..utils.constants import WAVES_GAME_ID
 from ..utils.database.models import WavesBind, WavesUser
 from ..utils.database.waves_user_sdk import WavesUserSdk
 from ..wutheringwaves_config import WutheringWavesConfig
+from .utils.post_id_mapper import get_post_id_from_short
 from ..wutheringwaves_config.ann_config import get_ann_new_ids, set_ann_new_ids
 from ..utils.resource.RESOURCE_PATH import ANN_CARD_PATH, BAKE_PATH, WIKI_CACHE_PATH, CALENDAR_CACHE_PATH
 from ..wutheringwaves_resource.panel_editor.storage import PANEL_EDIT_TMP
@@ -167,7 +168,6 @@ async def ann_(bot: Bot, ev: Event):
     if ann_id.isdigit():
         img = await ann_detail_card(int(ann_id))
     else:
-        from .utils.post_id_mapper import get_post_id_from_short
         post_id = get_post_id_from_short(ann_id)
         if post_id:
             if post_id.isdigit():

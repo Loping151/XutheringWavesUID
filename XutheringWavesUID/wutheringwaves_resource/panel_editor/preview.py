@@ -18,9 +18,24 @@ from PIL import Image, ImageChops
 from gsuid_core.logger import logger
 from gsuid_core.models import Event
 
-from ...utils.image import _force_pile_path
+from ...utils.fonts.waves_fonts import (
+    waves_font_16,
+    waves_font_20,
+    waves_font_30,
+    waves_font_44,
+)
+from ...utils.image import (
+    _force_pile_path,
+    get_custom_waves_bg,
+    GREY,
+    SPECIAL_GOLD,
+    get_role_pile_default,
+    get_event_avatar,
+)
 from ...utils.image_meta import open_meta_image
 from ...utils.name_convert import easy_id_to_name
+from ...utils.resource.constant import SPECIAL_CHAR_NAME
+from ...utils.api.model import AccountBaseInfo, DailyData
 from ...utils.pile_offset import RankOffset, clamp_offset, place_rank_pile, read_rank_offset
 
 
@@ -201,12 +216,10 @@ RANK_PILE_PASTE = (450, -120)
 
 
 def _rank_char_name(char_id: str) -> str:
-    from ...utils.resource.constant import SPECIAL_CHAR_NAME
     return SPECIAL_CHAR_NAME.get(char_id) or easy_id_to_name(char_id, "漂泊者")
 
 
 def _rank_bg() -> Image.Image:
-    from ...utils.image import get_custom_waves_bg
     return get_custom_waves_bg(*RANK_CANVAS, "bg3")
 
 
@@ -224,13 +237,6 @@ def _rank_mask() -> Image.Image:
 
 def _draw_rank_text(title: Image.Image, char_name: str) -> None:
     from PIL import ImageDraw
-    from ...utils.image import GREY, SPECIAL_GOLD
-    from ...utils.fonts.waves_fonts import (
-        waves_font_16,
-        waves_font_20,
-        waves_font_30,
-        waves_font_44,
-    )
 
     d = ImageDraw.Draw(title)
     d.text((200, 335), "12345", "white", waves_font_44, "mm")
@@ -252,8 +258,6 @@ async def render_rank_preview(
     char_id: str, image_path: Path, offset: Optional[RankOffset] = None,
 ) -> Optional[bytes]:
     """渲染角色排行 title 区域的立绘合成预览 (1050x500)。offset 缺省读图片元数据的 rank。"""
-    from ...utils.image import get_role_pile_default
-
     token = _force_pile_path.set(image_path)
     try:
         pile, _ = await get_role_pile_default(char_id, custom=True)
@@ -307,8 +311,6 @@ _MR_ACTIVE_TEXT = "活跃度未满！"
 
 
 def _sample_mr_info(char_id: str):
-    from ...utils.api.model import AccountBaseInfo, DailyData
-
     char_name = easy_id_to_name(char_id, "漂泊者")
     role_id = char_id if char_id.isdigit() else "100000001"
     return (
@@ -326,7 +328,6 @@ def _mr_pile_hash(image_path: Path) -> str:
 async def _render_mr_html(
     info: tuple, pile: Image.Image, has_bg: bool, pile_hash: Optional[str],
 ) -> Optional[Image.Image]:
-    from ...utils.image import get_event_avatar
     from ...wutheringwaves_stamina.draw_waves_stamina import _render_stamina_card
 
     daily_info, account_info = info

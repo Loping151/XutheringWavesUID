@@ -12,6 +12,7 @@ from gsuid_core.data_store import get_res_path
 from gsuid_core.logger import logger
 
 from ..utils.single_flight import SingleFlightLock
+from ..utils.database.waves_gacha_cloud import WavesGachaCloud
 from ..utils.util import hide_uid, refresh_aliases, get_hide_uid_pref
 from .merge_utils import GachaMergeError
 from .gacha_handler import (
@@ -240,6 +241,9 @@ async def get_gacha_log_by_mcgf(bot: Bot, ev: Event):
         gacha_import_lock.release(lock_key)
 
 
+@sv_get_gachalog_by_link.on_regex(
+    r"^(?:导入|更新|刷新|添加|绑定|抽卡)(?=[\s\S]*?record_?[iI]d\W{1,8}[0-9a-zA-Z]{32})", block=True
+)
 @sv_get_gachalog_by_link.on_command("导入抽卡链接", block=True)
 async def get_gacha_log_by_link(bot: Bot, ev: Event):
     # 没有uid 就别导了吧
@@ -392,7 +396,6 @@ async def pull_cloud_gacha(bot: Bot, ev: Event, uid: str, record_id: str):
 
 @sv_update_gacha_log.on_fullmatch(refresh_aliases(("抽卡记录", "抽卡記錄", "抽卡纪录", "抽卡数据", "抽卡链接", "抽卡")), block=True)
 async def update_gacha_log_by_cloud(bot: Bot, ev: Event):
-    from ..utils.database.waves_gacha_cloud import WavesGachaCloud
     from ..wutheringwaves_login.cloud_login import fetch_cloud_record_id
 
     at_sender = True if ev.group_id else False
@@ -459,7 +462,7 @@ async def send_gacha_log_card_info(bot: Bot, ev: Event):
     await bot.send(im)
 
 
-@sv_gacha_help_log.on_fullmatch(("抽卡帮助", "抽卡导入", "导入抽卡", "导入抽卡数据", "抽卡导入方法", "抽卡记录导入方法", "如何导入抽卡", "如何导入抽卡记录"))
+@sv_gacha_help_log.on_fullmatch(("抽卡帮助", "抽卡导入", "导入抽卡", "导入抽卡数据", "抽卡导入方法", "抽卡记录导入方法", "如何导入抽卡", "如何导入抽卡记录", "抽卡链接", "获取抽卡链接"))
 async def send_gacha_log_help(bot: Bot, ev: Event):
     im = await draw_card_help()
     await bot.send(im)
@@ -605,7 +608,19 @@ async def delete_import_gacha_files(bot: Bot, ev: Event):
 
 
 @sv_gacha_rank.on_command(
-    ("抽卡排行", "抽卡排名", "群抽卡排行", "群抽卡排名", "ckph", "ckpm"),
+    (
+        "抽卡排行",
+        "抽卡排名",
+        "群抽卡排行",
+        "群抽卡排名",
+        "抽卡群排行",
+        "抽卡群排名",
+        "抽卡记录排行",
+        "抽卡榜",
+        "群抽卡榜",
+        "ckph",
+        "ckpm",
+    ),
     block=True,
     to_ai="""查询本群抽卡排行（要求在群聊中使用）。
 
@@ -625,6 +640,23 @@ async def send_gacha_rank_info(bot: Bot, ev: Event):
     await bot.logger.info("[鸣潮·抽卡] 开始执行 抽卡排行")
     im = await draw_gacha_rank_card(bot, ev)
     await bot.send(im)
+
+
+@sv_gacha_rank.on_command(
+    ("非酋榜", "群非酋榜", "抽卡记录非", "欧皇榜", "群欧皇榜", "欧狗榜", "群欧狗榜"),
+    block=True,
+)
+async def send_gacha_rank_tip(bot: Bot, ev: Event):
+    if not ev.group_id:
+        return await bot.send("请在群聊中使用本功能！")
+
+    order = "非" if "非" in ev.command else ""
+    ev.text = f"{order}{ev.text}"
+    im = await draw_gacha_rank_card(bot, ev)
+    tip = f"[鸣潮] 你可能想查询【{PREFIX}抽卡排行{order}】，已执行该指令"
+    if isinstance(im, str):
+        return await bot.send(f"{tip}\n{im}")
+    await bot.send([tip, MessageSegment.image(im)])
 
 
 @sv_gacha_web.on_fullmatch(("抽卡页面", "抽卡网页", "网页抽卡记录", "抽卡记录网页"))

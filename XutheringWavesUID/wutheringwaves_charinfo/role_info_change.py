@@ -5,6 +5,8 @@ from typing import Dict, List, Optional
 
 from gsuid_core.logger import logger
 
+from ..wutheringwaves_config import PREFIX
+from ..utils.api.model.role import SkillBranch
 from ..utils.api.model import RoleDetailData, EquipPhantomData
 from ..utils.waves_api import waves_api
 from ..utils.util import hide_uid
@@ -18,7 +20,8 @@ from ..utils.name_convert import (
     char_name_to_char_id,
     weapon_name_to_weapon_id,
 )
-from ..utils.api.model_other import EnemyDetailData
+from ..utils.ascension.char import get_char_model, ensure_data_loaded
+from ..utils.api.model_other import ENEMY_DEF_LEVELS, ENEMY_DEF_NAMES, EnemyDetailData
 from ..utils.char_info_utils import get_all_role_detail_info_list, parse_skill_levels
 from ..utils.ascension.sonata import WavesSonataResult, get_sonata_detail
 from ..utils.ascension.weapon import WavesWeaponResult, get_weapon_detail
@@ -120,6 +123,7 @@ class ReplaceEnemy:
     def __init__(self):
         self.enemyLevel: str | None = None  # 敌人等级
         self.enemyResistance: str | None = None  # 敌人抗性
+        self.enemyDef: str | None = None  # 敌人1级防御
 
 
 class ReplaceModal:
@@ -192,6 +196,9 @@ _KW_KIND = {
 }
 _KW_RE = re.compile("|".join(_KW_KIND))
 _HEAD_KW = (("个人信息", "角色"), ("面板", "角色"), ("信息", "角色"), ("怪", "敌人"))
+# 敌人防御: 带「档」的先取, 纯数值(防御1600/1600防御/防御0)等链/技能/谐振取完再取; 「换防御」「换3防御」仍是主词条
+_ENEMY_TIER_RE = re.compile(r"(?:(?:防御|防)\s*)?(?<![0-9])(?:[0-9]+|[一二三四五六七八九])\s*档(?:\s*(?:防御|防))?")
+_ENEMY_DEF_NUM_RE = re.compile(r"(?:防御|防)\s*(?:0|[0-9]{3,4})(?!\s*[0-9级抗])|(?<![0-9])(?:0|[0-9]{3,4})\s*(?:防御|防)")
 _BARE_RE = re.compile(r"主词条|主属性|主词|词条|[cC]\s*[134]|[134]\s*[cC]|共鸣链|命座|技能等级|技能|天赋|等级|\s")
 
 _CHAIN_RE = re.compile(
@@ -371,9 +378,13 @@ def _resolve_weapon(name: str) -> tuple[str, str] | None:
     weapon_id = weapon_name_to_weapon_id(name)
     if weapon_id:
         return alias_to_weapon_name(name), weapon_id
-    cand = _fuzzy_one(name, name_convert.weapon_alias_data, 0.75)
+    if name.endswith("专武"):
+        char = resolve_change_char(name.removesuffix("专武"))
+        cand = f"{char}专武" if char else None
+    else:
+        cand = _fuzzy_one(name, name_convert.weapon_alias_data, 0.75)
     weapon_id = weapon_name_to_weapon_id(cand) if cand else None
-    return (cand, weapon_id) if cand and weapon_id else None
+    return (alias_to_weapon_name(cand), weapon_id) if cand and weapon_id else None
 
 
 def _sonata_exact(name: str) -> str | None:
@@ -395,19 +406,28 @@ def _sonata_tokens(text: str) -> list[tuple[str, str]]:
     return re.findall(r"([^\d\s]+)\s*(\d{1,3})?", text)
 
 
-def parse_three_level(content: str) -> tuple[str, str] | None:
-    pattern = r"(?:(等级|级)([1-9][0-9]?[0-9]?)|([1-9][0-9]?[0-9]?)(等级|级))"
-    match = re.search(pattern, content)
+def parse_enemy_level(content: str) -> tuple[str, str] | None:
+    match = re.search(r"(?:(等级|级)([1-9][0-9]?[0-9]?)|([1-9][0-9]?[0-9]?)(等级|级))", content)
     if match:
-        # 角色/武器等级上限 90, 超出在 get_breach 没对应突破档会返回 0; 入口处 clamp 兜底
-        matched_string = match.group(0)
-        level = match.group(2) or match.group(3)
-        return matched_string, str(min(int(level), 90))
+        return match.group(0), match.group(2) or match.group(3)
+    return None
+
+
+def parse_enemy_def(content: str) -> tuple[str, str] | None:
+    """防御三档 / 3档 / 防御3 → 该档1级防御; 1600防御 → 1600; 档位不在 1~3 时不认"""
+    match = re.search(r"(?:防御|防)?\s*(?<![0-9])([0-9]+|[一二三四五六七八九])\s*档", content)
+    if match:
+        level = _to_int(match.group(1), 3)
+        return (match.group(0), str(ENEMY_DEF_LEVELS[level])) if level in ENEMY_DEF_LEVELS else None
+    match = re.search(r"(?:防御|防)\s*([1-3]|0|[0-9]{3,4})(?!\s*[0-9级抗])|(?<![0-9])([1-3]|0|[0-9]{3,4})\s*(?:防御|防)", content)
+    if match:
+        value = match.group(1) or match.group(2)
+        return match.group(0), str(ENEMY_DEF_LEVELS.get(int(value), value))
     return None
 
 
 def parse_enemy_resistance(content: str) -> tuple[str, str] | None:
-    pattern = r"(?:(抗性|抗)([-+]?[0-9][0-9]?)|([-+]?[0-9][0-9]?)(抗性|抗))"
+    pattern = r"(?:(抗性|抗)([-+]?[0-9]{1,3})|([-+]?[0-9]{1,3})(抗性|抗))"
     match = re.search(pattern, content)
     if match:
         matched_string = match.group(0)
@@ -504,6 +524,29 @@ class ChangeParser:
         for piece in split_change_pieces(self.text)[:20]:
             handlers[piece.kind](piece.text)
 
+    def _take_enemy_def(self, text: str, pattern: re.Pattern[str]) -> tuple[str, bool]:
+        text, m = _take(pattern, text)
+        if not m:
+            return text, False
+        base_def = parse_enemy_def(m.group(0))
+        if base_def:
+            self.rr.enemy.enemyDef = base_def[1]
+        else:
+            self.unknown.append(m.group(0))
+        return text, True
+
+    def _take_enemy_rest(self, text: str) -> str:
+        """取走敌人等级/抗性"""
+        level = parse_enemy_level(text)
+        if level:
+            self.rr.enemy.enemyLevel = level[1]
+            text = text.replace(level[0], " ", 1)
+        resistance = parse_enemy_resistance(text)
+        if resistance:
+            self.rr.enemy.enemyResistance = resistance[1]
+            text = text.replace(resistance[0], " ", 1)
+        return text
+
     def _take_chain(self, text: str) -> str:
         text, m = _take(_CHAIN_RE, text)
         if m:
@@ -532,18 +575,20 @@ class ChangeParser:
         m = _SIG_RE.search(text)
         if not m:
             return text
-        self._set_weapon(f"{m.group(1)}专武")
+        owner, _ = self._take_reson(m.group(1))
+        self._set_weapon(f"{owner.strip()}专武")
         return text.replace(m.group(0), " ")
 
-    def _set_weapon(self, name: str) -> bool:
+    def _set_weapon(self, name: str) -> None:
         sigs = [m.group(1) for m in _SIG_RE.finditer(name)]
         if sigs:
             owner = next((s for s in reversed(sigs) if s), "")
             name = f"{owner or self.char_name}专武"
-        hit = _resolve_weapon(name) if name else None
+        hit = _resolve_weapon(name)
         if hit:
             self.rr.weapon.weaponName, self.rr.weapon.weaponId = hit
-        return hit is not None
+        else:
+            self.unknown.append(name)
 
     def _add_swap(self, text: str, cost: int | None = None) -> None:
         info = PhantomInfo()
@@ -601,8 +646,8 @@ class ChangeParser:
         if level:
             self.rr.weapon.level = level
         name = _clean_name(text)
-        if name and not self._set_weapon(name):
-            self.unknown.append(name)
+        if name:
+            self._set_weapon(name)
 
     def _parse_role(self, text: str) -> None:
         text = self._take_chain(self._take_skill(text))
@@ -627,12 +672,12 @@ class ChangeParser:
                 self.unknown.append(name)
 
     def _parse_enemy(self, text: str) -> None:
-        level = parse_three_level(text)
-        if level:
-            self.rr.enemy.enemyLevel = level[1]
-        resistance = parse_enemy_resistance(text)
-        if resistance:
-            self.rr.enemy.enemyResistance = resistance[1]
+        text = self._take_enemy_rest(text)
+        base_def = parse_enemy_def(text)
+        if base_def:
+            self.rr.enemy.enemyDef = base_def[1]
+        elif "档" in text or re.search(r"防御?\s*[0-9]|[0-9]\s*防", text):
+            self.unknown.append(text.strip())
 
     def _parse_modal(self, text: str) -> None:
         if text.strip():
@@ -641,8 +686,12 @@ class ChangeParser:
     def _parse_implicit(self, text: str) -> None:
         if _POS_RE.search(text) or _UID_RE.search(text):
             return self._parse_phantom(text)
+        text, tier = self._take_enemy_def(text, _ENEMY_TIER_RE)
         text = self._take_chain(self._take_skill(text))
         text, has_reson = self._take_reson(text)
+        text, num = self._take_enemy_def(text, _ENEMY_DEF_NUM_RE)
+        if tier or num:
+            text = self._take_enemy_rest(text)
         text, level = _take_level(text)
         name = _clean_name(text)
         exact_char = bool(name) and is_valid_char_name(name)
@@ -697,6 +746,7 @@ class ChangeParser:
                 rr.phantom.mainc1,
                 rr.enemy.enemyLevel,
                 rr.enemy.enemyResistance,
+                rr.enemy.enemyDef,
                 rr.modal.modal,
             )
         )
@@ -747,6 +797,9 @@ class ChangeParser:
             enemy.append(f"{rr.enemy.enemyLevel}级")
         if rr.enemy.enemyResistance:
             enemy.append(f"{rr.enemy.enemyResistance}抗")
+        if rr.enemy.enemyDef:
+            name = ENEMY_DEF_NAMES.get(int(rr.enemy.enemyDef))
+            enemy.append(f"防御{name}" if name else f"{rr.enemy.enemyDef}防")
         if enemy:
             segments.append(f"换敌人 {' '.join(enemy)}")
         if rr.modal.modal:
@@ -771,8 +824,6 @@ def ensure_default_modal(role_detail: RoleDetailData) -> None:
     """有 wiki skillBranches 但未激活任何模态时, 注入默认 (isDefault, 否则首项)。in-place。"""
     if role_detail.activeBranchId and role_detail.skillBranchList:
         return
-    from ..utils.ascension.char import get_char_model, ensure_data_loaded
-    from ..utils.api.model.role import SkillBranch
 
     ensure_data_loaded()
     char_model = get_char_model(str(role_detail.role.roleId))
@@ -806,8 +857,6 @@ async def change_role_detail(
     parser: ChangeParser = ChangeParser(change_list_regex, role_detail.role.roleName)
     parserResult: ReplaceResult = parser.rr
     if parser.unknown and not parser.has_changes():
-        from ..wutheringwaves_config import PREFIX
-
         return role_detail, f"[鸣潮] 没看懂要替换什么, 可发送{PREFIX}替换帮助查看写法"
     if parserResult.role.skill:
         skill_list = role_detail.get_skill_list()
@@ -945,12 +994,11 @@ async def change_role_detail(
         enemy_detail.enemy_resistance = int(parserResult.enemy.enemyResistance)
     if parserResult.enemy.enemyLevel:
         enemy_detail.enemy_level = int(parserResult.enemy.enemyLevel)
+    if parserResult.enemy.enemyDef:
+        enemy_detail.enemy_base_def = int(parserResult.enemy.enemyDef)
 
     # 模态切换: wiki 数据校验; 极限模式 (skillBranchList=None) 用 wiki 构造 mock 注入
     if parserResult.modal.modal:
-        from ..utils.ascension.char import get_char_model, ensure_data_loaded
-        from ..utils.api.model.role import SkillBranch
-
         ensure_data_loaded()
         role_name = role_detail.role.roleName
         char_model = get_char_model(str(role_detail.role.roleId))

@@ -6,6 +6,7 @@ from gsuid_core.models import Event
 from gsuid_core.segment import MessageSegment
 
 from ..utils.hint import error_reply
+from ..utils.custom_weight import prepare_plan, using
 from ..utils.at_help import ruser_id, is_intl_uid, intl_unavailable_msg
 from .draw_char_list import draw_char_list_img
 from ..utils.error_reply import WAVES_CODE_103
@@ -16,7 +17,7 @@ sv_waves_char_list = SV("ww角色练度统计", priority=3)
 PARAM_RE = r"全部|all|五星|5星|四星|4星|五|四|5|4|1|2"
 CHAR_LIST_RE = (
     r"(?P<waves_id>\d+)?(?P<pre>刷新|更新|upd)?\s*"
-    r"(?:练度统计|角色列表|练度查询|角色练度查询|角色练度|角色统计|面板统计|ldtj|练度|ld)"
+    r"(?:练度统计|角色列表|练度查询|角色练度查询|角色练度统计|角色练度|角色统计|面板统计|ldtj|ld统计|练度|连读|力度|链度(?:统计)?|ld)"
     r"(?P<post>刷新|更新)?(?:\s*(?P<waves_id_tail>\d{9}))?"
 )
 BARE_RE = r"(?P<bare>我的角色|角色)"
@@ -76,8 +77,6 @@ async def send_char_list_msg_new(bot: Bot, ev: Event):
     if not is_peek:
         # 更新groupid
         await WavesBind.insert_waves_uid(user_id, ev.bot_id, query_waves_id, ev.group_id, lenth_limit=9)
-
-    from ..utils.custom_weight import prepare_plan, using
 
     plan = await prepare_plan(bot, ev)
     with using(plan):

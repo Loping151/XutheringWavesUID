@@ -5,7 +5,12 @@ from typing import Dict, Optional, Tuple
 
 from gsuid_core.logger import logger
 
+from ..utils import hint
+from ..utils.waves_api import waves_api
+from ..wutheringwaves_config import PREFIX
 from ..utils.api.model import AccountBaseInfo
+from ..utils.error_reply import WAVES_CODE_102
+from ..utils.refresh_char_detail import load_base_info_cache, save_base_info_cache
 
 _TTL = 24 * 3600
 _cache: Dict[str, Tuple[float, AccountBaseInfo]] = {}
@@ -73,10 +78,6 @@ async def get_or_fetch_account_info(
     require_fresh: bool = False,
 ) -> "AccountBaseInfo | str":
     """取 base_info; 优先内存/落盘缓存命中, 然后走 API。返回 AccountBaseInfo 或错误文案。"""
-    from ..wutheringwaves_config import PREFIX
-    from ..utils.waves_api import waves_api
-    from ..utils.refresh_char_detail import load_base_info_cache, save_base_info_cache
-
     if use_cache and not require_fresh:
         info = get(target_uid)
         if info is None:
@@ -114,11 +115,6 @@ async def load_account_context(
     force_ck: 即便命中缓存也强制取 ck (peek/refresh 后续仍需 ck 调其它 API)。
     peek: 以他人视角取 ck, 不用目标本人的凭据。
     """
-    from ..utils import hint
-    from ..utils.waves_api import waves_api
-    from ..utils.error_reply import WAVES_CODE_102
-    from ..utils.refresh_char_detail import load_base_info_cache
-
     if use_cache and not require_fresh and not force_ck:
         info = get(target_uid)
         if info is None:

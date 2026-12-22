@@ -26,6 +26,7 @@ from .merge_utils import (
 )
 from ..utils.api.model import GachaLog
 from ..utils.waves_api import waves_api
+from ..wutheringwaves_config import PREFIX as _gw_prefix
 from ..utils.player_store import write_gz_json, read_player_json, write_player_json, player_json_exists
 from .model_for_waves_plugin import WavesPluginGacha
 from ..utils.resource.RESOURCE_PATH import PLAYER_PATH, GACHA_BACKUP_PATH
@@ -731,7 +732,6 @@ async def save_gachalogs(
             if v > 0:
                 im.append(f"[{k}]新增{v}个数据！")
         from .web_view import _is_feature_enabled as _gw_enabled
-        from ..wutheringwaves_config import PREFIX as _gw_prefix
         if _gw_enabled():
             im.append(f"可发送 {_gw_prefix}抽卡页面 查看更具体记录")
     gap_pools = [

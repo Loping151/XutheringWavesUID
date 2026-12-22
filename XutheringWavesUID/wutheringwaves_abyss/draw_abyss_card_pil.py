@@ -23,7 +23,7 @@ from ..utils.error_reply import WAVES_CODE_102
 from ..utils.queues.const import QUEUE_ABYSS_RECORD
 from ..utils.queues.queues import push_item
 from ..utils.char_info_utils import get_all_roleid_detail_info, get_rover_detail_map, lookup_chain_with_rover
-from ..wutheringwaves_config import PREFIX
+from ..wutheringwaves_config import PREFIX, WutheringWavesConfig
 from ..utils.fonts.waves_fonts import (
     waves_font_18,
     waves_font_26,
@@ -287,8 +287,6 @@ async def upload_abyss_record(
     difficultyName: str,
     abyss_data: AbyssChallenge,
 ):
-    from ..wutheringwaves_config import WutheringWavesConfig
-
     WavesToken = WutheringWavesConfig.get_config("WavesToken").data
     if not WavesToken:
         return

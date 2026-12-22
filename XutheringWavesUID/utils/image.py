@@ -25,6 +25,9 @@ from gsuid_core.models import Event
 from gsuid_core.utils.image.utils import sget
 from gsuid_core.utils.image.image_tools import crop_center_img
 
+from .localization import t
+from .at_help import is_valid_at
+from .ascension.char import get_char_model
 from .image_meta import open_meta_image, read_pile_only
 from .resource.RESOURCE_PATH import (
     AVATAR_PATH,
@@ -37,8 +40,10 @@ from .resource.RESOURCE_PATH import (
     CUSTOM_CARD_PATH,
     CUSTOM_MR_BG_PATH,
     CUSTOM_MR_CARD_PATH,
+    BAKE_PATH,
 )
 from ..wutheringwaves_config.wutheringwaves_config import ShowConfig
+from .fonts.waves_fonts import waves_font_20, waves_font_24, draw_text_with_fallback
 
 ICON = Path(__file__).parent.parent.parent / "ICON.png"
 TEXT_PATH = Path(__file__).parent / "texture2d"
@@ -169,8 +174,6 @@ def img_to_b64(path: Union[str, Path], quality: int = 0, bake: bool = False,
     bake=True + quality>0: 烘焙缓存，命中时跳过PIL，直接读文件
     cover_size: (w, h) 模拟 object-fit:cover 居中裁切到指定尺寸
     """
-    from .resource.RESOURCE_PATH import BAKE_PATH
-
     path = Path(path) if not isinstance(path, Path) else path
     if not path.exists():
         return ""
@@ -617,8 +620,6 @@ async def get_attribute_skill(name: str = "", locale: Optional[str] = None) -> I
     cache_path = cache_dir / f"{name}.png"
     if cache_path.exists():
         return Image.open(cache_path).convert("RGBA")
-    from .fonts.waves_fonts import waves_font_20, waves_font_24
-    from .localization import t
 
     img = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
     translated = t(name, locale) if locale else name
@@ -639,7 +640,6 @@ def get_skill_branch_emblem(
     """skillBranchIndex → 技能分支徽章(中心金色光源 + 灰底); 无则 None"""
     if skill_branch_index is None:
         return None
-    from .ascension.char import get_char_model
 
     char_model = get_char_model(char_id)
     branches = getattr(char_model, "skillBranches", None) if char_model else None
@@ -804,8 +804,6 @@ async def get_event_avatar(
     img = None
 
     if is_valid_at_param:
-        from .at_help import is_valid_at
-
         is_valid_at_param = is_valid_at(ev)
 
     if ev.bot_id == "onebot" and ev.at and is_valid_at_param:
@@ -927,8 +925,6 @@ def draw_text_with_shadow(
     anchor="rm",
 ):
     """描边"""
-    from .fonts.waves_fonts import draw_text_with_fallback
-
     for i in range(-offset[0], offset[0] + 1):
         for j in range(-offset[1], offset[1] + 1):
             draw_text_with_fallback(image, (_x + i, _y + j), text, fill=shadow_color, font=font, anchor=anchor)
@@ -1043,8 +1039,6 @@ async def pic_download_from_url(
 
 
 def _get_custom_gaussian_blur(img: Image.Image) -> Image.Image:
-    from ..wutheringwaves_config.wutheringwaves_config import ShowConfig
-
     radius = ShowConfig.get_config("BlurRadius").data
     if radius > 0:
         # 应用高斯模糊

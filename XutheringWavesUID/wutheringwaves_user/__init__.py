@@ -255,6 +255,9 @@ async def auto_delete_all_invalid_cookie():
 
 _SEND_WAVES_BIND_UID_MSG_KEYWORDS = (
     "绑定",
+    "解绑",
+    "解除绑定",
+    "取消绑定",
     "切换",
     "删除全部特征码",
     "删除全部UID",
@@ -274,7 +277,7 @@ async def send_waves_bind_uid_msg(bot: Bot, ev: Event):
 
     at_sender = True if ev.group_id else False
 
-    if "绑定" in ev.command:
+    if ev.command == "绑定":
         if not uid:
             msg = f"该命令需要带上正确的9位uid!\n如：{PREFIX}绑定123456789"
             return await bot.send((" " if at_sender else "") + msg, at_sender)

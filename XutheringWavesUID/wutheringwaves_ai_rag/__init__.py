@@ -16,6 +16,7 @@ from ..utils.resource.RESOURCE_PATH import (
 )
 from ..utils.resource.constant import ATTRIBUTE_ID_MAP, WEAPON_TYPE_ID_MAP
 from ..utils.util import format_with_defaults
+from .tools.period import get_tower_index, get_slash_index, get_matrix_index
 
 HELP_JSON_PATH = Path(__file__).parent.parent / "wutheringwaves_help" / "help.json"
 
@@ -551,8 +552,6 @@ def _register_period_indexes() -> int:
 
     返回注册的 KP 数（3 条）。
     """
-    from .tools.period import get_tower_index, get_slash_index, get_matrix_index
-
     tower = get_tower_index()
     if tower:
         lines = [
@@ -814,7 +813,6 @@ async def reload_ai_rag():
         logger.warning(f"[鸣潮·AI-RAG] register_all 失败, 已回滚到旧实体状态: {e}")
         return
     try:
-        from . import tools as _tools  # noqa: F401
         _tools.invalidate_caches()
         from gsuid_core.ai_core.rag.knowledge import sync_knowledge
         await sync_knowledge()
@@ -837,7 +835,7 @@ async def waves_rag_periodic_reload():
 register_all()
 
 # 触发 tools.py 里的 @ai_tools 装饰器（必须在 register_all 之后，确保 AI 已就绪）
-from . import tools as _tools_module  # noqa: F401, E402
+from . import tools as _tools_module, tools as _tools
 
 # 注册"当期过场配队顾问"skill
 from .skill import register_endgame_advisor_skill  # noqa: E402

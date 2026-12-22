@@ -15,6 +15,7 @@ from .resource.RESOURCE_PATH import (
     CUSTOM_SONATA_ALIAS_PATH,
     CUSTOM_WEAPON_ALIAS_PATH,
 )
+from .resource.constant import SPECIAL_CHAR_RANK_MAP
 
 # 别名数据已移动到 resource/map/alias
 ALIAS_LIST = MAP_ALIAS_PATH
@@ -301,12 +302,13 @@ def char_id_to_char_name(char_id: str) -> Optional[str]:
         return None
 
 
-def char_name_to_char_id(char_name: str) -> Optional[str]:
+def char_name_to_char_id(char_name: Optional[str]) -> Optional[str]:
+    if not char_name or not char_name.strip():
+        return None
     ensure_data_loaded()
     char_name = alias_to_char_name(char_name)
     for id, name in id2name.items():
         if char_name == name:
-            from .resource.constant import SPECIAL_CHAR_RANK_MAP
             mapped_id = SPECIAL_CHAR_RANK_MAP.get(id, id)
             return mapped_id
     else:

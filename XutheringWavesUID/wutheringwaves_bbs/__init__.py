@@ -13,7 +13,7 @@ from ..utils.database.models import WavesBind
 sv_bbs = SV("鸣潮库洛币")
 
 @sv_bbs.on_fullmatch(
-    ("库洛币", "库币", "coin"),
+    ("库洛币", "库币", "klb", "coin"),
     block=True,
     to_ai="""查询用户鸣潮账号的库洛币余额 + 月卡/每日签到状态。
 

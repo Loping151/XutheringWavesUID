@@ -35,6 +35,12 @@ async def get_rank_token_condition(ev) -> Tuple[bool, Dict[Tuple[str, str], str]
     return tokenLimitFlag, wavesTokenUsersMap
 
 
+async def get_group_uids(ev) -> List[str]:
+    """群成员绑定的全部特征码"""
+    users = await WavesBind.get_group_all_uid(ev.group_id)
+    return list(dict.fromkeys(uid for user in users or [] if user.uid for uid in user.uid.split("_")))
+
+
 async def filter_active_group_users(
     users: List[WavesBind],
     bot_id: str,

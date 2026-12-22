@@ -4,6 +4,7 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Event
 from gsuid_core.segment import MessageSegment
 
+from ..wutheringwaves_config import PREFIX
 from ..utils.char_info_utils import PATTERN, parse_skill_levels
 from ..utils.name_resolve import resolve_char
 from .develop import calc_develop_cost
@@ -12,12 +13,12 @@ role_develop = SV("waves角色培养")
 
 
 @role_develop.on_regex(
-    rf"^(?P<develop_list>({PATTERN})(?:\s+{PATTERN})*?)\s*(?:养成|培养|培养成本|yc)(?:\s*(?P<skill_levels>[\d,\s]+))?$",
+    rf"^(?P<develop_list>({PATTERN})(?:\s+{PATTERN})*?)\s*(?:养成|培养|培养成本|材料|yc)(?:\s*(?P<skill_levels>[\d,\s]+))?$",
     block=True,
     to_ai="""查询鸣潮角色养成（突破+天赋升级）所需材料一览图。
 
 当用户问「菲比养成 / 长离需要什么材料 / 椿培养成本」时调用。
-text 必须是 "<角色名>养成"，**最多 2 个角色**：用空格分隔角色名 + 养成关键词。
+text 必须是 "<角色名>养成" 或 "<角色名>材料"，**最多 2 个角色**：用空格分隔角色名 + 养成关键词。
 例：text="菲比养成"、text="长离 椿 养成"。
 
 Args:
@@ -42,7 +43,6 @@ async def calc_develop(bot: Bot, ev: Event):
         return await bot.send("[鸣潮] 未找到养成角色, 请检查输入是否正确！")
 
     if fuzzy_matches:
-        from ..wutheringwaves_config import PREFIX
         full_cmd = f"{PREFIX}{' '.join(develop_list)} 养成"
         await bot.send(f"[鸣潮] 你可能想查询【{full_cmd}】，已执行该指令")
 

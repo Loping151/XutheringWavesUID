@@ -3,10 +3,14 @@ from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Event
 
+from ..wutheringwaves_config import WutheringWavesConfig
+from ..utils.resource.RESOURCE_PATH import waves_templates
 from .char_alias_ops import char_alias_list, action_char_alias_batch
 from .char_alias_pil import draw_all_char_alias_pil
-from ..utils.name_convert import load_alias_data
+from ..utils.name_convert import load_alias_data, char_name_to_char_id
 from ..utils.char_info_utils import PATTERN
+from ..utils.image import get_square_avatar, pil_to_b64, get_custom_waves_bg
+from ..utils.render_utils import PLAYWRIGHT_AVAILABLE, render_html, get_footer_b64
 
 sv_add_char_alias = SV("ww角色名别名", pm=0)
 sv_list_char_alias = SV("ww角色名别名列表")
@@ -72,11 +76,6 @@ Args:
 async def handle_all_char_alias(bot: Bot, ev: Event):
     """Render all character aliases as a single image."""
     from ..utils.name_convert import char_alias_data, alias_to_char_name_list
-    from ..utils.name_convert import char_name_to_char_id
-    from ..utils.image import get_square_avatar, pil_to_b64
-    from ..utils.render_utils import PLAYWRIGHT_AVAILABLE, render_html, get_footer_b64
-    from ..utils.resource.RESOURCE_PATH import waves_templates
-    from ..wutheringwaves_config import WutheringWavesConfig
 
     if not char_alias_data:
         load_alias_data()
@@ -112,8 +111,6 @@ async def handle_all_char_alias(bot: Bot, ev: Event):
     use_html_render = WutheringWavesConfig.get_config("UseHtmlRender").data
     if PLAYWRIGHT_AVAILABLE and use_html_render:
         try:
-            from ..utils.image import get_custom_waves_bg
-
             bg_img = get_custom_waves_bg(bg="bg12", crop=False)
             bg_url = pil_to_b64(bg_img, quality=75)
             footer_b64 = get_footer_b64(footer_type="white") or ""

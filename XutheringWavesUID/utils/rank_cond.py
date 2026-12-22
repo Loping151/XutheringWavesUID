@@ -7,10 +7,14 @@ import re
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
+from .name_convert import char_name_to_char_id
+from .custom_weight import signature_weapon, role_code
+
 _CN_DIGITS = "零一二三四五六"
 
 COND_PATTERN = rf"(?:[0-6][0-5](?!\d)|[0-6{_CN_DIGITS}][链命鏈])"
 _COND_RE = re.compile(rf"^(?:(?P<code>[0-6][0-5])|(?P<chain>[0-6{_CN_DIGITS}])[链命鏈])$")
+_LEADING_COND_RE = re.compile(rf"^{COND_PATTERN}")
 _TRAILING_COND_RE = re.compile(rf"(?<!\d)(?:[0-6][0-5]|[0-6{_CN_DIGITS}][链命鏈])$")
 
 
@@ -52,8 +56,6 @@ class RankCond:
 
     def match_role(self, role) -> bool:
         """本地面板是否符合, 规则同 custom_weight.role_code。"""
-        from .custom_weight import role_code
-
         code = role_code(role)
         if code is None:
             return False
@@ -72,19 +74,15 @@ def parse_rank_cond(text: Optional[str]) -> RankCond:
 
 
 def split_char_cond(char: str) -> Tuple[str, RankCond]:
-    """角色名后面跟的筛选(`长离01` / `长离0链`); 整串本身是角色名或别名时不拆。"""
-    from .name_convert import char_name_to_char_id
-
-    m = _TRAILING_COND_RE.search(char)
-    if not m or m.start() == 0 or char_name_to_char_id(char):
+    """角色名前后带的筛选(`长离01` / `01长离` / `长离0链`); 整串本身是角色名或别名时不拆。"""
+    m = _TRAILING_COND_RE.search(char) or _LEADING_COND_RE.match(char)
+    if not m or m.group(0) == char or char_name_to_char_id(char):
         return char, RankCond()
-    return char[: m.start()], parse_rank_cond(m.group(0))
+    return char[: m.start()] + char[m.end() :], parse_rank_cond(m.group(0))
 
 
 def signature_hint(cond: RankCond, char_id: str, char_name: str) -> Optional[str]:
     """要求专武谐振阶但角色没有专武时给提示。"""
-    from .custom_weight import signature_weapon
-
     if not cond.signature_reson or signature_weapon(char_id):
         return None
     return f"[鸣潮] {char_name}没有专武，只能按共鸣链筛选，如【{cond.chain}链】"

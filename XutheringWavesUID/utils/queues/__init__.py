@@ -15,21 +15,22 @@ _UPLOAD_JOBS = {
 }
 
 
-async def _dispatch_upload(item: Any, entrypoint: str, label: str) -> None:
+async def _dispatch_upload(item: Any, entrypoint: str, label: str) -> bool:
     if not item or not isinstance(item, dict):
-        return
+        return False
     try:
         from ..waves_build import upload_gateway
 
-        uploader: Callable[[Any], Awaitable[None]] = getattr(upload_gateway, entrypoint)
-        await uploader(item)
+        uploader: Callable[[Any], Awaitable[bool]] = getattr(upload_gateway, entrypoint)
+        return await uploader(item)
     except Exception as e:
         logger.exception(f"[鸣潮·队列] 构建上传入口不可用，{label}上传跳过: {e}")
+        return False
 
 
 def _make_handler(queue: str, entrypoint: str, label: str):
     async def _handler(item: Any):
-        await _dispatch_upload(item, entrypoint, label)
+        return await _dispatch_upload(item, entrypoint, label)
     _handler.__name__ = f"send_{queue.removeprefix('waves_')}"
     return _handler
 

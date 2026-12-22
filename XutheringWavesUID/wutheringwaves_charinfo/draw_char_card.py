@@ -18,18 +18,20 @@ from ..utils.database.models import WavesLangSettings
 from ..utils.waves_api import waves_api
 from ..wutheringwaves_config import PREFIX
 from ..utils import panel_card_pref
+from ..utils.damage.modal import get_role_modal, get_modal_options
 from .card_hash_index import compute_hash, lookup_in_pair as _hash_lookup_in_pair
 from .card_utils import resize_and_center_image
-from .role_info_change import change_role_detail
+from .role_info_change import change_role_detail, ensure_default_modal, is_phantom_dirty
 from ..utils.ascension.char import get_char_model
-from ..utils.api.model_other import EnemyDetailData
+from ..utils.api.model_other import ENEMY_DEF_NAMES, EnemyDetailData
 from ..utils.damage.utils import comma_separated_number
 from ..utils.ascension.template import get_template_data
 from ..utils.char_info_utils import get_all_roleid_detail_info, get_char_detail_for_id
 from . import base_info_cache
-from ..utils.name_convert import alias_to_char_name, char_name_to_char_id
+from ..utils.name_convert import easy_id_to_name, alias_to_char_name, char_name_to_char_id
 from ..utils.api.wwapi import ONE_RANK_URL, OneRankRequest, OneRankResponse
-from ..utils.damage.abstract import DamageRankRegister, DamageDetailRegister, ScoreDetailRegister
+from ..utils.damage.abstract import DamageRankRegister, TeamDetailRegister, DamageDetailRegister, ScoreDetailRegister
+from ..utils.damage.team import team_damage_detail
 from ..utils.score import get_panel_score_grade
 from ..utils.expression_ctx import (
     builtin_calc_temp,
@@ -134,6 +136,35 @@ def _weapon_reson_text(level, locale: str = "") -> str:
 
 
 _CJK_RE = re.compile(r"[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
+
+
+def _effect_rows(attr) -> List[tuple]:
+    """buff 列表, 敌人等级后补一行敌人防御; 持有队伍再列出各队友"""
+    rows = [(e.element_msg, e.element_value) for e in attr.effect]
+    at = next((i + 1 for i, (name, _) in enumerate(rows) if name == "敌人等级"), 0)
+    extra = []
+    defense = getattr(attr, "enemy_defense", None)
+    if defense is not None:
+        extra.append(("敌人防御", f"{ENEMY_DEF_NAMES.get(attr.enemy_base_def, '')} {defense:g}".strip()))
+    for mate in (getattr(attr, "mates", None) or {}).values():
+        msg = f"{mate.chain}链 {easy_id_to_name(str(mate.weapon_id))}{mate.reson}阶"
+        if "energy_regen" in mate.stats:
+            msg += f" 共效{mate.stats['energy_regen']:.0%}"
+        if mate.sonata:
+            msg += f" {mate.sonata}"
+        extra.append((f"队友-{easy_id_to_name(str(mate.char_id))}", msg))
+    rows[at:at] = extra
+    return rows
+
+
+def _other_enemy_row(func, attr, role_detail, base_def, damage) -> Optional[tuple]:
+    """敌人为二档/三档防御时, 用另一档重算的一行; 与防御无关的伤害返回 None"""
+    other = {800: 1600, 1600: 800}.get(base_def)
+    if other is None:
+        return None
+    attr.enemy_base_def = other
+    result = func(attr, role_detail)
+    return None if result == damage else (f"敌人为{ENEMY_DEF_NAMES[other]}防御时", *result)
 
 
 def _wrap_chain_name(name: str) -> str:
@@ -328,8 +359,6 @@ async def ph_card_draw(
     banner3 = Image.open(TEXT_PATH / "banner3.png")
     phantom_temp.alpha_composite(banner3, dest=(0, 0))
 
-    from .role_info_change import ensure_default_modal
-    from ..utils.damage.modal import get_role_modal
     ensure_default_modal(role_detail)
 
     ph_0 = Image.open(TEXT_PATH / "ph_0.png")
@@ -853,14 +882,21 @@ async def draw_char_detail_img(
             logger.exception("[鸣潮·角色面板渲染] 角色数据转换错误", e)
             role_detail = temp
 
-    from .role_info_change import is_phantom_dirty
-
     # 声骸
     calc, phantom_temp, phantom_score = await ph_card_draw(
         ph_sum_value, role_detail, isDraw, change_command, enemy_detail, is_limit_query, locale,
         phantom_dirty=is_phantom_dirty(change_command),
     )
     calc.role_card = calc.enhance_summation_card_value(calc.phantom_card)
+
+    # 持有队伍: team_detail 里队友都在 box 中的队伍, 接在原有伤害行之后
+    if damageDetail and not is_limit_query and TeamDetailRegister.find_class(char_id):
+        try:
+            box = await get_all_roleid_detail_info(uid)
+            if box:
+                damageDetail = [*damageDetail, *team_damage_detail(char_id, box)]
+        except Exception as e:
+            logger.warning(f"[鸣潮·角色面板渲染] 持有队伍构建失败 {char_id}: {e!r}")
 
     # 伤害列表预计算; 数值为0的条目(如命座未解锁的技能)不渲染
     damage_rows = []
@@ -899,7 +935,16 @@ async def draw_char_detail_img(
         logger.debug(f"[鸣潮·角色面板渲染] {char_name}-{damage_title} 暴击伤害: {crit_damage}")
         logger.debug(f"[鸣潮·角色面板渲染] {char_name}-{damage_title} 期望伤害: {expected_damage}")
 
-        damage_high = 100 + (len(damageAttributeTemp.effect) + 3) * 60
+        effect_rows = _effect_rows(damageAttributeTemp)
+        value_rows = [(damage_title, crit_damage, expected_damage)]
+        other_row = _other_enemy_row(
+            damage_calc["func"], copy.deepcopy(calc.damageAttribute), role_detail,
+            getattr(damageAttributeTemp, "enemy_base_def", None), (crit_damage, expected_damage),
+        )
+        if other_row:
+            value_rows.append(other_row)
+        head_rows = len(value_rows) + 2
+        damage_high = 100 + (len(effect_rows) + head_rows) * 60
         damage_calc_img = Image.new("RGBA", (1200, damage_high))
 
         damage_title_bg = damage_bar1.copy()
@@ -909,29 +954,28 @@ async def draw_char_detail_img(
         draw_text_with_fallback(damage_title_bg_draw, (1000, 50), t("期望伤害", locale), SPECIAL_GOLD, waves_font_24, "mm")
         damage_calc_img.alpha_composite(damage_title_bg, dest=(0, 10))
 
-        damage_bar = damage_bar2.copy()
-        damage_bar_draw = ImageDraw.Draw(damage_bar)
-        draw_text_with_fallback(damage_bar_draw, (400, 50), t(damage_title, locale, partial=True), "white", waves_font_24, "rm")
-        if crit_damage and expected_damage:
-            draw_text_with_fallback(damage_bar_draw, (700, 50), f"{crit_damage}", "white", waves_font_24, "mm")
-            draw_text_with_fallback(damage_bar_draw, (1000, 50), f"{expected_damage}", "white", waves_font_24, "mm")
-        else:
-            draw_text_with_fallback(damage_bar_draw, (850, 50), f"{expected_damage}", "white", waves_font_24, "mm")
-        damage_calc_img.alpha_composite(damage_bar, dest=(0, 70))
+        for index, (title, crit, expected) in enumerate(value_rows):
+            damage_bar = damage_bar2.copy()
+            damage_bar_draw = ImageDraw.Draw(damage_bar)
+            draw_text_with_fallback(damage_bar_draw, (400, 50), t(title, locale, partial=True), "white", waves_font_24, "rm")
+            if crit and expected:
+                draw_text_with_fallback(damage_bar_draw, (700, 50), f"{crit}", "white", waves_font_24, "mm")
+                draw_text_with_fallback(damage_bar_draw, (1000, 50), f"{expected}", "white", waves_font_24, "mm")
+            else:
+                draw_text_with_fallback(damage_bar_draw, (850, 50), f"{expected}", "white", waves_font_24, "mm")
+            damage_calc_img.alpha_composite(damage_bar, dest=(0, 70 + index * 60))
 
         damage_title_bg = damage_bar1.copy()
         damage_title_bg_draw = ImageDraw.Draw(damage_title_bg)
         draw_text_with_fallback(damage_title_bg_draw, (600, 50), t("buff列表", locale), "white", waves_font_24, "mm")
-        damage_calc_img.alpha_composite(damage_title_bg, dest=(0, 130))
+        damage_calc_img.alpha_composite(damage_title_bg, dest=(0, 10 + (head_rows - 1) * 60))
 
-        for dindex, effect in enumerate(damageAttributeTemp.effect):
-            buff_name = effect.element_msg
-            buff_value = effect.element_value
+        for dindex, (buff_name, buff_value) in enumerate(effect_rows):
             damage_bar = damage_bar2.copy() if dindex % 2 == 0 else damage_bar1.copy()
             damage_bar_draw = ImageDraw.Draw(damage_bar)
             draw_text_with_fallback(damage_bar_draw, (400, 50), t(buff_name, locale, partial=True), "white", waves_font_24, "rm")
             draw_text_with_fallback(damage_bar_draw, (800, 50), f"{buff_value}", "white", waves_font_24, "mm")
-            damage_calc_img.alpha_composite(damage_bar, dest=(0, 10 + (dindex + 3) * 60))
+            damage_calc_img.alpha_composite(damage_bar, dest=(0, 10 + (dindex + head_rows) * 60))
 
         dd_len += damage_calc_img.size[1]
 
@@ -1216,6 +1260,8 @@ async def draw_char_detail_img(
         except (ValueError, TypeError):
             return 0.0
 
+    # 静态面板与带首位声骸、套装触发效果的战斗快照分别计算。
+    panel_values = calc.static_panel() if not is_limit_query and hasattr(calc, "static_panel") else calc.role_card
     _last_slot_candidates = (
         "治疗效果加成",
         "普攻伤害加成",
@@ -1225,20 +1271,9 @@ async def draw_char_detail_img(
     )
     _last_slot_name = max(
         _last_slot_candidates,
-        key=lambda k: _pct(calc.role_card.get(k, "0")),
+        key=lambda k: _pct(panel_values.get(k, "0")),
     )
     panel_items = list(card_sort_name[:-1]) + [(_last_slot_name, "0.0%")]
-
-    panel_values = dict(calc.role_card)
-    if not is_limit_query and not change_list_regex:
-        for _key in ("生命", "攻击", "防御"):
-            _remote = role_detail.get_attr_value(_key)
-            if not _remote or not _remote.isdigit():
-                continue
-            _local = _pct(panel_values.get(_key, "0"))
-            if _local > 0 and not 0.7 <= int(_remote) / _local <= 1.1:
-                continue
-            panel_values[_key] = _remote
 
     for index, name_default in enumerate(panel_items):
         name, default_value = name_default
@@ -1369,7 +1404,6 @@ async def draw_char_score_img(ev: Event, uid: str, char: str, user_id: str, wave
     if isinstance(role_detail, str):
         return role_detail
 
-    from ..utils.damage.modal import get_modal_options, get_role_modal
     weight_modals = get_modal_options(int(role_detail.role.roleId))
     _plan = current_plan()
     if _plan and _plan.choice(role_detail.role.roleId, role_detail):
@@ -1390,7 +1424,6 @@ async def draw_char_score_img(ev: Event, uid: str, char: str, user_id: str, wave
     phantom_temp = Image.new("RGBA", (1200, 1380 + _PH_SHIFT))
     right_image_temp = Image.new("RGBA", (600, 1100))
 
-    from .role_info_change import ensure_default_modal
     ensure_default_modal(role_detail)
 
     ph_0 = Image.open(TEXT_PATH / "ph_0.png")
@@ -1947,8 +1980,6 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
     eq_list = pd.equipPhantomList if pd else None
     if not eq_list or sum(1 for p in eq_list if p and getattr(p, "phantomProp", None)) < 5:
         return f"[鸣潮] {char_name} 声骸件数不足, 暂无优化建议"
-
-    from .role_info_change import is_phantom_dirty
 
     # ── 声骸计算 (先跑 calc, 再用其数据渲染最优卡) ──
     calc, _phantom_temp_unused, _phantom_score = await ph_card_draw(

@@ -32,6 +32,7 @@ _HANDLE_CHAR_HOLD_RATE_KEYWORDS = (
     "全服持有率",
     "查看持有率",
     "持有度",
+    "抽取率",
 )
 
 

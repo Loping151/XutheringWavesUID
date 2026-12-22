@@ -13,6 +13,7 @@ GET_RANK_URL = f"{MAIN_URL}/top/waves/rank"
 GET_CARDS_RANK_URL = f"{MAIN_URL}/top/waves/cards/rank"
 GET_TOTAL_RANK_URL = f"{MAIN_URL}/top/waves/total/rank"
 GET_PHANTOM_TOTAL_RANK_URL = f"{MAIN_URL}/top/waves/phantom/total/rank"
+GET_TEAM_RANK_URL = f"{MAIN_URL}/top/waves/team/rank"
 ONE_RANK_URL = f"{MAIN_URL}/top/waves/one"
 CHAR_RANK_OPTIONS_URL = f"{MAIN_URL}/top/waves/char/options"
 UPLOAD_ABYSS_RECORD_URL = f"{MAIN_URL}/top/waves/abyss/upload"
@@ -81,6 +82,56 @@ class RankInfoResponse(BaseModel):
     code: int
     message: str
     data: Optional[RankInfoData] = None
+
+
+class TeamRankChar(BaseModel):
+    char_id: int
+    chain: int
+    weapon_id: int
+    reson: int
+    phantom_score: float = 0  # 声骸评分
+
+
+class TeamRankDetail(BaseModel):
+    rank: int
+    user_id: str
+    username: str = ""
+    alias_name: str = ""
+    background: Optional[str] = ""
+    kuro_name: str
+    waves_id: str
+    char_id: int
+    damage: int
+    main: TeamRankChar
+    mates: List[TeamRankChar]
+    sender_avatar: Optional[str] = ""
+    hide_uid: bool = False
+
+
+class TeamRankData(BaseModel):
+    total: int
+    list: List[TeamRankDetail]
+    self_rank: Optional[TeamRankDetail] = Field(default=None, alias="self")
+
+
+class TeamRankResponse(BaseModel):
+    code: int
+    message: str
+    data: Optional[TeamRankData] = None
+
+
+class TeamRankItem(BaseModel):
+    char_id: int
+    team_id: int  # 队友 id 升序拼接: m1*10000 + m2
+    page: int
+    page_num: int
+    waves_id: Optional[str] = ""
+    version: str
+    chain: Optional[int] = None
+    signature_reson: Optional[int] = None
+    mate_chains: Optional[List[Optional[int]]] = None  # 顺序同 team_id
+    mate_signature_resons: Optional[List[Optional[int]]] = None  # 同上, 0=未装专武
+    waves_ids: Optional[List[str]] = None  # 群排行只看这些玩家
 
 
 class RankItem(BaseModel):

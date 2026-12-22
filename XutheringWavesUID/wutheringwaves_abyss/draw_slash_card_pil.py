@@ -9,9 +9,10 @@ from gsuid_core.models import Event
 from gsuid_core.utils.image.convert import convert_img
 
 from .period import get_slash_period_number
+from .record_upload import push_record
 from ..utils.hint import error_reply, not_shown_msg
 from ..utils.at_help import safe_sender_avatar
-from ..utils.util import hide_uid, get_hide_uid_pref
+from ..utils.util import hide_uid, get_hide_uid_pref, resolve_hide_uid
 from ..utils.image import (
     GOLD,
     GREY,
@@ -31,7 +32,6 @@ from ..utils.imagetool import draw_pic, draw_pic_with_ring, draw_base_info_bg
 from ..utils.waves_api import waves_api
 from ..utils.error_reply import WAVES_CODE_102
 from ..utils.queues.const import QUEUE_SLASH_RECORD
-from ..utils.queues.queues import push_item
 from ..utils.ascension.char import get_char_model
 from ..utils.char_info_utils import get_all_roleid_detail_info, get_rover_detail_map, lookup_chain_with_rover
 from ..utils.player_store import write_player_json
@@ -337,7 +337,7 @@ async def draw_slash_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
     card_img = await convert_img(card_img)
     if not peek:
         await save_slash_record(uid, slash_detail)
-    await upload_slash_record(is_self_ck, uid, slash_detail, sender_avatar, user_id, ev.bot_id)
+    await upload_slash_record(ev, ck, is_self_ck, uid, slash_detail, sender_avatar, user_id)
     return card_img
 
 
@@ -362,15 +362,14 @@ async def save_slash_record(
 
 
 async def upload_slash_record(
+    ev: Event,
+    ck: str,
     is_self_ck: bool,
     waves_id: str,
     slash_data: SlashDetail,
     sender_avatar: str = "",
     user_id: str = "",
-    bot_id: str = "",
 ):
-    from ..utils.util import resolve_hide_uid
-
     WavesToken = WutheringWavesConfig.get_config("WavesToken").data
     if not WavesToken:
         return
@@ -420,8 +419,11 @@ async def upload_slash_record(
             "rank": challenge.get_rank(),
             "score": challenge.score,
             "sender_avatar": sender_avatar,
-            "hide_uid": await resolve_hide_uid(waves_id, user_id, bot_id),
+            "hide_uid": await resolve_hide_uid(waves_id, user_id, ev.bot_id),
         }
     )
     # logger.info(f"[鸣潮·冥海保存] 上传冥海记录: {slash_item.model_dump()}")
-    push_item(QUEUE_SLASH_RECORD, slash_item.model_dump())
+    await push_record(
+        ev, waves_id, user_id, ck, QUEUE_SLASH_RECORD, slash_item.model_dump(),
+        [(half["charIds"], half["score"]) for half in half_list],
+    )

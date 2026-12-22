@@ -4,7 +4,16 @@ from pathlib import Path
 
 from gsuid_core.logger import logger
 
-from ...damage.abstract import DamageRankRegister, DamageDetailRegister, ScoreDetailRegister
+from ...damage.abstract import (
+    DamageRankRegister,
+    TeamDetailRegister,
+    DamageDetailRegister,
+    ScoreDetailRegister,
+    WavesCharRegister,
+)
+from ...queues import init_queues
+from ...damage.register_echo import register_echo
+from ...damage.register_weapon import register_weapon
 
 # 漂泊者男女共用同一份伤害模块，需要把女性 ID 显式重定向到男性 ID 的模块上
 ID_ALIASES = {
@@ -118,13 +127,26 @@ def register_score(reload=False, reloaded_set=None):
     _dynamic_load_and_register(attr_name="score_detail", register_cls=ScoreDetailRegister, force_reload=reload, reloaded_set=reloaded_set)
 
 
+def register_team(reload=False, reloaded_set=None):
+    _dynamic_load_and_register(attr_name="team_detail", register_cls=TeamDetailRegister, force_reload=reload, reloaded_set=reloaded_set)
+
+
+def register_char():
+    """damage_<id>.py 里的 Char_ 类: 该角色在队伍里给队友的 buff"""
+    for module_suffix in set(ID_MAPPING.values()):
+        try:
+            module = importlib.import_module(f"..waves_build.damage_{module_suffix}", package=__package__)
+        except Exception:
+            continue
+        for name, obj in vars(module).items():
+            if name.startswith("Char_") and hasattr(obj, "id"):
+                WavesCharRegister.register_class(obj.id, obj)
+    if ID_MAPPING and not WavesCharRegister._id_cls_map:
+        logger.warning("[鸣潮·伤害注册] 计算模块未含角色队伍buff, 请等待资源下载完成")
+
+
 def reload_all_register():
     # 注册
-    from ...queues import init_queues
-    from ...damage.register_char import register_char
-    from ...damage.register_echo import register_echo
-    from ...damage.register_weapon import register_weapon
-
     register_weapon()
     register_echo()
 
@@ -133,6 +155,7 @@ def reload_all_register():
     register_damage(reload=True, reloaded_set=reloaded_set)
     register_rank(reload=True, reloaded_set=reloaded_set)
     register_score(reload=True, reloaded_set=reloaded_set)
+    register_team(reload=True, reloaded_set=reloaded_set)
 
     register_char()
 

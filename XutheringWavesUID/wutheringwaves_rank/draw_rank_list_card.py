@@ -19,6 +19,8 @@ from .pagination import (
     paginate_group_rank,
     split_rank_page,
 )
+from ..utils.resource.constant import SPECIAL_CHAR_RANK_MAP
+from ..utils.player_store import read_player_json, write_player_json
 from ._permissions import get_rank_token_condition, filter_active_group_users
 from ..utils.util import build_uid_masker
 from ..utils.image import (
@@ -35,7 +37,7 @@ from ..utils.calculate import (
     get_calc_map,
     calc_phantom_score,
 )
-from ..utils.custom_weight import current_plan
+from ..utils.custom_weight import current_plan, builtin_only, canon_char, using
 from ..utils.char_info_utils import get_all_role_detail_info_list
 from ..utils.database.models import WavesBind, WavesUser
 from ..utils.database.waves_user_activity import WavesUserActivity
@@ -94,7 +96,6 @@ async def save_char_list_data(uid: str, char_list_data: Dict):
         char_list_data: 角色评分字典，格式为 {roleId: score}
     """
     try:
-        from ..utils.player_store import write_player_json
         await write_player_json(PLAYER_PATH / uid / "charListData.json", char_list_data)
     except Exception as e:
         logger.debug(f"[鸣潮·练度排行] 保存 charListData.json 失败 uid={uid}: {e}")
@@ -109,7 +110,6 @@ async def load_char_list_data(uid: str) -> Optional[Dict]:
     Returns:
         角色评分字典，格式为 {roleId: score}，如果文件不存在返回None
     """
-    from ..utils.player_store import read_player_json
     return await read_player_json(PLAYER_PATH / uid / "charListData.json")
 
 
@@ -129,9 +129,6 @@ async def _build_practice_rank_for_uid(
     user_id: str, uid: str, threshold: int
 ) -> Optional[PracticeRankInfo]:
     """单 UID 的练度信息计算，供并发调度。"""
-    from ..utils.resource.constant import SPECIAL_CHAR_RANK_MAP
-    from ..utils.custom_weight import builtin_only, canon_char, current_plan
-
     plan = current_plan()
     custom_ids = set(plan.choices) if plan and plan.choices else set()
 
@@ -390,8 +387,6 @@ async def draw_rank_list(bot: Bot, ev: Event, threshold: int = 175) -> Union[str
 
 @to_thread
 def _compose_rank_list(*args, plan=None, **kwargs):
-    from ..utils.custom_weight import using
-
     with using(plan):
         return _compose_rank_list_impl(*args, **kwargs)
 

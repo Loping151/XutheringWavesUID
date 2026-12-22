@@ -283,6 +283,9 @@ def _build_pool_items(
         )
 
     _validate_external_overlap(local_fives, source_fives, source, pool_id)
+    # 来源没有更早的五星，无可补充
+    if source_fives[0]["time"] > local_fives[0]["time"]:
+        return list(local_all)
     match_idx = _find_five_star_anchor(local_fives, source_fives)
     if match_idx is None:
         raise GachaMergeError(
@@ -788,7 +791,7 @@ def merge_xhh_data(
         if not isinstance(pool, dict):
             raise GachaMergeError("小黑盒卡池记录格式异常")
         pool_type = pool.get("pool_type", "")
-        pool_code = XHH_POOL_MAP.get(pool_type)
+        pool_code = XHH_POOL_MAP.get(pool_type) or POOL_TYPE_MAP.get(f"{pool_type}唤取")
         records = pool.get("records", [])
         if not pool_code:
             if records:

@@ -4,8 +4,10 @@ from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
 
+from .weight_help import get_weight_help
 from ..utils.char_info_utils import PATTERN
 from ..utils.name_resolve import resolve_char
+from .draw_weight_list import draw_weight_settings
 from ..utils.name_convert import char_name_to_char_id
 from ..utils.database.models import WavesBind
 from ..utils.database.waves_custom_weight import WavesCustomWeight, WavesGroupWeight
@@ -295,7 +297,6 @@ async def cmd_clear(bot: Bot, ev: Event):
 async def cmd_view(bot: Bot, ev: Event):
     if not await _guard(bot, ev):
         return
-    from .draw_weight_list import draw_weight_settings
 
     im = await draw_weight_settings(bot, ev)
     if isinstance(im, str):
@@ -305,8 +306,6 @@ async def cmd_view(bot: Bot, ev: Event):
 
 @sv_weight.on_fullmatch(("权重帮助", "自定义权重帮助", "權重幫助"), block=True)
 async def cmd_help(bot: Bot, ev: Event):
-    from .weight_help import get_weight_help
-
     await bot.send(await get_weight_help(ev.user_pm))
 
 

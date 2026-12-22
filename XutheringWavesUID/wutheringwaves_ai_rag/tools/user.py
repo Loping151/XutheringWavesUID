@@ -14,6 +14,7 @@ from gsuid_core.ai_core.models import ToolContext
 from gsuid_core.ai_core.register import ai_tools
 
 from ...utils.database.models import WavesBind
+from ...utils.player_store import read_player_json
 from ...utils.char_info_utils import get_all_role_detail_info
 from ...utils.resource.RESOURCE_PATH import PLAYER_PATH
 from ._cache import load_char_id_to_name
@@ -56,7 +57,6 @@ async def _resolve_user_default_uid(ev) -> Optional[str]:
 async def _read_player_json(uid, filename: str) -> Optional[Any]:
     if not _validate_uid(uid):
         return None
-    from ...utils.player_store import read_player_json
     return await read_player_json(PLAYER_PATH / str(uid) / filename)
 
 

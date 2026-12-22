@@ -35,6 +35,7 @@ from ..utils.fonts.waves_fonts import (
     ww_font_30,
     ww_font_36,
 )
+from .utils.post_id_mapper import get_or_create_short_id
 from ..utils.resource.RESOURCE_PATH import ANN_CARD_PATH, TEMP_PATH
 
 
@@ -360,8 +361,6 @@ async def _prepare_sections(
             post_id = item.get("postId", "") or str(item.get("id", ""))
             short_id = ""
             if event_type == 4:
-                from .utils.post_id_mapper import get_or_create_short_id
-
                 short_id = get_or_create_short_id(str(post_id))
 
             ann_items.append(

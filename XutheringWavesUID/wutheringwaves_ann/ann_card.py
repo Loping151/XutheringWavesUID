@@ -3,6 +3,9 @@ import time
 from typing import List, Union
 from datetime import datetime
 
+from ..utils.image import pic_download_from_url
+from .utils.post_id_mapper import get_or_create_short_id
+
 
 _DANGEROUS_TAG_RE = re.compile(
     r"<(script|iframe|object|embed|link|meta|form)[^>]*>.*?</\1>"
@@ -131,7 +134,6 @@ async def ann_list_card(user_id: str = None) -> bytes:
                 ) if cover_url else ""
 
                 post_id = item.get("postId", "") or str(item.get("id", ""))
-                from .utils.post_id_mapper import get_or_create_short_id
                 short_id = get_or_create_short_id(post_id)
 
                 if t == 4:
@@ -253,7 +255,6 @@ async def ann_detail_card(ann_id: Union[int, str], is_check_time=False) -> Union
 
         result_images = []
         if long_image_urls:
-            from ..utils.image import pic_download_from_url
             from gsuid_core.utils.image.convert import convert_img
 
             logger.info(f"[鸣潮·公告] 检测到 {len(long_image_urls)} 张超长图片，将单独发送")

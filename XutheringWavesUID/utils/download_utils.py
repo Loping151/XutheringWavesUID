@@ -1,5 +1,6 @@
 import os
 import sys
+import base64
 import importlib
 import json
 import shutil
@@ -9,13 +10,27 @@ import threading
 import time
 from pathlib import Path
 from contextlib import contextmanager
+from typing import Dict, Optional
 
 from gsuid_core.logger import logger
 
+from .resource.RESOURCE_PATH import (
+    HASH_PATH,
+    HASH_CHECKED_PATH,
+    BUILD_PATH,
+    BUILD_TEMP,
+    MAP_BUILD_PATH,
+    MAP_BUILD_TEMP,
+    MAIN_PATH,
+)
+
 BUILD_COPY_LOCK = threading.RLock()
 
+BUILD_PUBLIC_KEYS = ("rhuRrx4a/w3YvmTJZzXZmz67iZfGuTGUXeBkPG7fXyo=",)
+BUILD_MANIFEST = "signed.json"
+
 # 跨进程文件锁: 串行化多实例的 build 落盘, 防止自重启被进程管理器双拉起时
-# 两个进程同时 _atomic_copy_tree 造成「半替换」的模块集被 import 到。
+# 两个进程同时 _atomic_copy_files 造成「半替换」的模块集被 import 到。
 _BUILD_LOCK_PATH = None
 
 
@@ -23,8 +38,6 @@ def _get_build_lock_path() -> Path:
     global _BUILD_LOCK_PATH
     if _BUILD_LOCK_PATH is None:
         # 放数据目录: 持久, 不受 systemd PrivateTmp 隔离, 不落在仓库树内
-        from .resource.RESOURCE_PATH import MAIN_PATH
-
         MAIN_PATH.mkdir(parents=True, exist_ok=True)
         _BUILD_LOCK_PATH = MAIN_PATH / ".build_copy.lock"
     return _BUILD_LOCK_PATH
@@ -105,14 +118,6 @@ def count_files(directory: Path, pattern: str = "*") -> int:
     return sum(1 for file in directory.rglob(pattern) if file.is_file())
 
 
-def get_file_hash(file_path):
-    """计算单个文件的哈希值"""
-    hash_md5 = hashlib.md5()
-    with open(file_path, "rb") as f:
-        hash_md5.update(f.read())
-    return hash_md5.hexdigest()
-
-
 def get_file_hash_sha256(file_path):
     """计算单个文件的 SHA256 哈希值"""
     hash_sha256 = hashlib.sha256()
@@ -129,7 +134,6 @@ def check_file_hash(path: Path) -> bool:
 def check_resource_hash(epath_map: dict, fix: bool = True) -> int:
     """按 resource/hash 清单校验资源, fix 时删除内容不符的文件; 全部一致的清单记下摘要, 未变化不再校验"""
     from .resource.download_cnb import resolve_local_path
-    from .resource.RESOURCE_PATH import HASH_PATH, HASH_CHECKED_PATH
 
     try:
         checked = json.loads(HASH_CHECKED_PATH.read_text(encoding="utf-8"))
@@ -177,15 +181,6 @@ def check_resource_hash(epath_map: dict, fix: bool = True) -> int:
     return mismatched
 
 
-def _is_same_file(src_file: Path, dst_file: Path) -> bool:
-    if not dst_file.exists():
-        return False
-    try:
-        return get_file_hash(src_file) == get_file_hash(dst_file)
-    except Exception:
-        return False
-
-
 def _replace_or_skip(tmp: str, dst_file: Path, src_file: Path) -> bool:
     try:
         if dst_file.exists():
@@ -205,31 +200,50 @@ def _replace_or_skip(tmp: str, dst_file: Path, src_file: Path) -> bool:
         return False
 
 
-def _atomic_copy_tree(src, dst):
-    """逐文件 写临时文件 + os.replace 原子替换。"""
-    src_path = Path(src)
-    files = [f for f in src_path.rglob("*") if f.is_file()]
-    # 锁敏感的编译扩展先复制
-    files.sort(key=lambda p: p.suffix.lower() not in (".pyd", ".so", ".dll", ".dylib"))
-    updated = 0
-    for src_file in files:
-        dst_file = Path(dst) / src_file.relative_to(src_path)
-        if _is_same_file(src_file, dst_file):
+def _atomic_copy_files(src: Path, dst: Path, files: Dict[str, str]):
+    """逐文件 写临时文件 + 核对哈希 + os.replace 原子替换。"""
+    for name, expected in files.items():
+        dst_file = dst / name
+        if dst_file.exists() and get_file_hash_sha256(dst_file) == expected:
             continue
         dst_file.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=dst_file.parent, prefix=".tmp_")
         os.close(fd)
         try:
-            shutil.copy2(src_file, tmp)
-            if _replace_or_skip(tmp, dst_file, src_file):
-                updated += 1
+            shutil.copy2(src / name, tmp)
+            if get_file_hash_sha256(tmp) != expected:
+                raise ValueError(f"{name} 与签名清单不符")
+            _replace_or_skip(tmp, dst_file, src / name)
         except Exception:
             try:
                 os.unlink(tmp)
             except OSError:
                 pass
             raise
-    return updated
+
+
+def _read_build_manifest(path: Path) -> Optional[dict]:
+    """读取构建清单, 无效返回 None"""
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+        data = json.loads(path.read_text(encoding="utf-8"))
+        payload, sig = data["payload"].encode("utf-8"), base64.b64decode(data["sig"])
+    except FileNotFoundError:
+        logger.warning("[鸣潮·下载工具] 构建文件缺少签名清单, 保留现有版本")
+        return None
+    except Exception as e:
+        logger.error(f"[鸣潮·下载工具] 构建签名清单读取失败, 保留现有版本: {e}")
+        return None
+    for key in BUILD_PUBLIC_KEYS:
+        try:
+            Ed25519PublicKey.from_public_bytes(base64.b64decode(key)).verify(sig, payload)
+            return json.loads(payload)
+        except InvalidSignature:
+            continue
+    logger.error("[鸣潮·下载工具] 构建签名无效, 已拒绝安装, 请更新插件或更换资源源后重新下载")
+    return None
 
 
 def copy_build_files(soft=False):
@@ -244,63 +258,53 @@ def import_after_build_copy(module_name, package=None):
 
 
 def _copy_build_files(soft=False):
-    from .resource.RESOURCE_PATH import (
-        BUILD_PATH,
-        BUILD_TEMP,
-        MAP_BUILD_PATH,
-        MAP_BUILD_TEMP,
+    if not os.path.exists(BUILD_TEMP):
+        logger.debug("[鸣潮·下载工具] 构建源目录不存在")
+        return False, False
+    if count_files(BUILD_PATH, "*.py") > 0 or count_files(MAP_BUILD_PATH, "*.py") > 0:
+        return False, False
+    manifest = _read_build_manifest(BUILD_TEMP / BUILD_MANIFEST)
+    if manifest is None:
+        return False, False
+
+    installed = _read_build_manifest(BUILD_PATH / BUILD_MANIFEST) if (BUILD_PATH / BUILD_MANIFEST).exists() else None
+    if installed and manifest["seq"] < installed["seq"]:
+        logger.info("[鸣潮·下载工具] 资源源的构建比已安装的旧, 保留现有版本")
+        return False, False
+
+    targets = (
+        ("waves_build", BUILD_TEMP, BUILD_PATH, "安全工具资源"),
+        ("map/waves_build", MAP_BUILD_TEMP, MAP_BUILD_PATH, "伤害计算资源"),
     )
+    parts = []
+    for prefix, src, dst, name in targets:
+        files = {
+            rel[len(prefix) + 1:]: digest
+            for rel, digest in manifest["files"].items()
+            if rel.rpartition("/")[0] == prefix
+        }
+        broken = [n for n, digest in files.items() if not (src / n).is_file() or get_file_hash_sha256(src / n) != digest]
+        if broken:
+            logger.warning(f"[鸣潮·下载工具] {name} 有 {len(broken)} 个文件缺失或与签名清单不符, 保留现有版本: {broken[0]}")
+            return False, False
+        parts.append((src, dst, name, files))
 
-    build_updated = _copy_if_different(
-        BUILD_TEMP,
-        BUILD_PATH,
-        "安全工具资源",
-        soft=soft,
-    )
-    map_updated = _copy_if_different(
-        MAP_BUILD_TEMP,
-        MAP_BUILD_PATH,
-        "伤害计算资源",
-        soft=soft,
-    )
-    return build_updated, map_updated
+    results = [_copy_if_different(*part, soft=soft) for part in parts]
+    if not soft and any(results) and None not in results:
+        _atomic_copy_files(BUILD_TEMP, BUILD_PATH, {BUILD_MANIFEST: get_file_hash_sha256(BUILD_TEMP / BUILD_MANIFEST)})
+    return bool(results[0]), bool(results[1])
 
 
-def _copy_if_different(src, dst, name, soft=False):
-    """复制并返回是否有更新"""
-    if not os.path.exists(src):
-        logger.debug(f"[鸣潮·下载工具] {name} 源目录不存在")
-        return False
-
-    src_path = Path(src)
-    dst_path = Path(dst)
-    if dst_path.exists() and count_files(dst_path, "*.py") > 0:
-        return False
-
-    needs_update = False
-
-    for src_file in sorted(src_path.rglob("*")):
-        if src_file.is_file() and not src_file.suffix == ".json":
-            rel_path = src_file.relative_to(src)
-            dst_file = Path(dst) / rel_path
-
-            if not dst_file.exists():
-                needs_update = True
-                break
-
-            if get_file_hash(src_file) != get_file_hash(dst_file):
-                needs_update = True
-                break
-
-    if needs_update:
-        if not soft:
-            try:
-                _atomic_copy_tree(src, dst)
-            except Exception as e:
-                logger.exception(f"[鸣潮·下载工具] {name} 更新失败！{e}")
-                return False
-        logger.info(f"[鸣潮·下载工具] {name} 更新完成！")
-        return True
-    else:
+def _copy_if_different(src: Path, dst: Path, name: str, files: Dict[str, str], soft=False):
+    """按清单复制并返回是否有更新, 复制失败返回 None"""
+    if all((dst / n).is_file() and get_file_hash_sha256(dst / n) == digest for n, digest in files.items()):
         logger.debug(f"[鸣潮·下载工具] {name} 无需更新")
         return False
+    if not soft:
+        try:
+            _atomic_copy_files(src, dst, files)
+        except Exception as e:
+            logger.exception(f"[鸣潮·下载工具] {name} 更新失败！{e}")
+            return None
+    logger.info(f"[鸣潮·下载工具] {name} 更新完成！")
+    return True

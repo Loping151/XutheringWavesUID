@@ -9,7 +9,7 @@ from gsuid_core.models import Event
 
 from ..utils.hint import error_reply, not_shown_msg
 from ..utils.at_help import safe_sender_avatar
-from ..utils.util import hide_uid, get_hide_uid_pref
+from ..utils.util import hide_uid, get_hide_uid_pref, resolve_hide_uid
 from ..utils.waves_api import waves_api
 from ..utils.error_reply import WAVES_CODE_102
 from ..utils.api.model import MatrixDetail, AccountBaseInfo
@@ -18,11 +18,11 @@ from ..utils.avatar_match import match_role_icons_to_char_ids
 from ..utils.char_info_utils import get_all_roleid_detail_info, get_rover_detail_map, lookup_chain_with_rover
 from ..utils.player_store import write_player_json
 from ..utils.queues.const import QUEUE_MATRIX_RECORD
-from ..utils.queues.queues import push_item
 from ..utils.resource.RESOURCE_PATH import PLAYER_PATH, MATRIX_PATH, waves_templates
 from ..utils.image import pil_to_b64, img_to_b64, get_waves_bg_b64, get_event_avatar, CHAIN_COLOR, get_skill_branch_emblem_b64
 from ._colors import get_matrix_score_class
 from .period import get_matrix_period_number
+from .record_upload import push_record
 from .draw_matrix_card_pil import (
     draw_matrix_index_img as draw_matrix_index_img_pil,
     draw_matrix_detail_img as draw_matrix_detail_img_pil,
@@ -133,15 +133,15 @@ async def save_matrix_record(
 
 
 async def upload_matrix_record(
+    ev: Event,
+    ck: str,
     is_self_ck: bool,
     waves_id: str,
     matrix_data: MatrixDetail,
     char_ids_map: dict,
     sender_avatar: str = "",
     user_id: str = "",
-    bot_id: str = "",
 ):
-    from ..utils.util import resolve_hide_uid
     WavesToken = WutheringWavesConfig.get_config("WavesToken").data
     if not WavesToken:
         return
@@ -187,9 +187,11 @@ async def upload_matrix_record(
         teamCount=len(mode.teams),
         teams=teams,
         sender_avatar=sender_avatar,
-        hide_uid=await resolve_hide_uid(waves_id, user_id, bot_id),
+        hide_uid=await resolve_hide_uid(waves_id, user_id, ev.bot_id),
     )
-    push_item(QUEUE_MATRIX_RECORD, matrix_item.model_dump())
+    await push_record(
+        ev, waves_id, user_id, ck, QUEUE_MATRIX_RECORD, matrix_item.model_dump(), [(t.char_ids, t.score) for t in teams]
+    )
 
 
 def _get_rank_img_b64(rank: int) -> str:
@@ -258,7 +260,7 @@ async def draw_matrix_img(ev: Event, uid: str, user_id: str, peek: bool = False)
 
     if isinstance(result, bytes) and not peek:
         await save_matrix_record(uid, matrix_detail, char_ids_map)
-        await upload_matrix_record(is_self_ck, uid, matrix_detail, char_ids_map, sender_avatar, user_id, ev.bot_id)
+        await upload_matrix_record(ev, ck, is_self_ck, uid, matrix_detail, char_ids_map, sender_avatar, user_id)
     return result
 
 

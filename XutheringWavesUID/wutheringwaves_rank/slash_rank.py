@@ -12,6 +12,7 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Event
 from gsuid_core.utils.image.convert import convert_img
 
+from ..utils.char_info_utils import get_rover_detail_map
 from ..utils.util import get_version, hide_uid, build_uid_masker
 from ..utils.player_store import read_player_json
 from ..utils.image import (
@@ -39,7 +40,13 @@ from ..utils.api.wwapi import (
 )
 from ..utils.ascension.char import get_char_model
 from ..utils.database.models import WavesBind, WavesUser
-from ..utils.resource.constant import SPECIAL_CHAR_INT_ALL, NORMAL_LIST_IDS, randomize_special_char_id
+from ..utils.resource.constant import (
+    SPECIAL_CHAR_INT_ALL,
+    NORMAL_LIST_IDS,
+    randomize_special_char_id,
+    SPECIAL_CHAR,
+    SPECIAL_CHAR_RANK_MAP,
+)
 from ..wutheringwaves_config import PREFIX, WutheringWavesConfig
 from ..utils.fonts.waves_fonts import (
     fit_text,
@@ -58,7 +65,7 @@ from ..wutheringwaves_abyss.period import (
     is_slash_record_expired,
     parse_rank_date,
 )
-from ..utils.resource.RESOURCE_PATH import SLASH_PATH
+from ..utils.resource.RESOURCE_PATH import SLASH_PATH, PLAYER_PATH
 from ..wutheringwaves_abyss.draw_slash_card import COLOR_QUALITY
 
 
@@ -358,8 +365,6 @@ async def get_all_slash_rank_info(
     wavesTokenUsersMap: Optional[Dict[Tuple[str, str], str]] = None,
 ) -> List[SlashRankListInfo]:
     """从本地获取所有用户的无尽排行信息"""
-    from ..utils.resource.RESOURCE_PATH import PLAYER_PATH
-
     rankInfoList = []
 
     for user in users:
@@ -408,10 +413,6 @@ async def get_all_slash_rank_info(
 
 async def get_role_chain_count(uid: str, role_id: int) -> int:
     """获取角色共鸣链数量, 漂泊者走 rover.json"""
-    from ..utils.resource.RESOURCE_PATH import PLAYER_PATH
-    from ..utils.resource.constant import SPECIAL_CHAR, SPECIAL_CHAR_RANK_MAP
-    from ..utils.char_info_utils import get_rover_detail_map
-
     try:
         if str(role_id) in SPECIAL_CHAR:
             temp = (await get_rover_detail_map(uid)).get(SPECIAL_CHAR_RANK_MAP[str(role_id)])
@@ -432,8 +433,6 @@ async def get_role_chain_count(uid: str, role_id: int) -> int:
 
 async def get_five_star_chain_total(uid: str) -> int:
     """计算五星角色的金数（0链=1金，6链=7金，即链数+1）"""
-    from ..utils.resource.RESOURCE_PATH import PLAYER_PATH
-
     try:
         raw_data_path = PLAYER_PATH / str(uid) / "rawData.json"
         raw_data = await read_player_json(raw_data_path)

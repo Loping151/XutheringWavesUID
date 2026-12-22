@@ -1,5 +1,8 @@
 from gsuid_core.models import Event
 
+from .util import hide_uid
+from ..wutheringwaves_config.wutheringwaves_config import WutheringWavesConfig
+
 
 def is_at_self(ev: Event) -> bool:
     if ev.at == ev.bot_self_id:
@@ -8,10 +11,6 @@ def is_at_self(ev: Event) -> bool:
 
 
 def ruser_id(ev: Event) -> str:
-    from ..wutheringwaves_config.wutheringwaves_config import (
-        WutheringWavesConfig,
-    )
-
     AtCheck = WutheringWavesConfig.get_config("AtCheck").data
     if AtCheck and ev.at and not is_at_self(ev):
         return ev.at
@@ -43,6 +42,4 @@ def is_intl_uid(uid) -> bool:
 
 
 def intl_unavailable_msg(uid) -> str:
-    from .util import hide_uid
-
     return f"[鸣潮] UID {hide_uid(uid)} 暂不可用"

@@ -115,12 +115,13 @@ TOWER_CYCLE = CycleSpec(
 # 第6期实际 2026-07-17 04:00 开启 (比 42 天匀速的 07-26 提前 9 天);
 # 第7期实际 2026-08-27 04:00 开启 (比 42 天匀速的 08-28 提前 1 天);
 # 第8期实际 2026-10-07 04:00 开启 (比 42 天匀速的 10-08 提前 1 天);
-# 第9期实际 2026-11-19 04:00 开启 (比 42 天匀速的 11-18 延后 1 天)。
-# 第9期之后按 42 天外推。base 锚定到末边界(第9期)。
+# 第9期实际 2026-11-19 04:00 开启 (比 42 天匀速的 11-18 延后 1 天);
+# 第10期 2026-12-29 04:00 开启 (比 42 天匀速的 12-31 提前 2 天)。
+# 第10期之后按 42 天外推。base 锚定到末边界(第10期)。
 MATRIX_CYCLE = CycleSpec(
-    base_time=datetime(2026, 11, 19, 4, 0, 0, tzinfo=CHINA_TZ),
+    base_time=datetime(2026, 12, 29, 4, 0, 0, tzinfo=CHINA_TZ),
     refresh_seconds=42 * 24 * 60 * 60,
-    base_period=9,
+    base_period=10,
     anchors=(
         (4, datetime(2026, 5, 7, 4, 0, 0, tzinfo=CHINA_TZ)),
         (5, datetime(2026, 6, 14, 4, 0, 0, tzinfo=CHINA_TZ)),
@@ -128,6 +129,7 @@ MATRIX_CYCLE = CycleSpec(
         (7, datetime(2026, 8, 27, 4, 0, 0, tzinfo=CHINA_TZ)),
         (8, datetime(2026, 10, 7, 4, 0, 0, tzinfo=CHINA_TZ)),
         (9, datetime(2026, 11, 19, 4, 0, 0, tzinfo=CHINA_TZ)),
+        (10, datetime(2026, 12, 29, 4, 0, 0, tzinfo=CHINA_TZ)),
     ),
 )
 

@@ -17,6 +17,7 @@ from .pagination import (
     paginate_group_rank,
     split_rank_page,
 )
+from ..wutheringwaves_config.gacha_config import get_group_gacha_min
 from ._permissions import get_rank_token_condition, filter_active_group_users
 from ..utils.util import build_uid_masker
 from ..utils.image import (
@@ -124,8 +125,6 @@ async def draw_gacha_rank_card(bot, ev: Event) -> Union[str, bytes]:
     tokenLimitFlag, wavesTokenUsersMap = await get_rank_token_condition(ev)
 
     # 获取配置的最小抽数阈值
-    from ..wutheringwaves_config.gacha_config import get_group_gacha_min
-
     min_pull = get_group_gacha_min(ev.group_id) or WutheringWavesConfig.get_config("GachaRankMin").data
 
     # 解析参数以获取排序类型

@@ -8,6 +8,9 @@ from gsuid_core.logger import logger
 from gsuid_core.utils.download_resource.download_core import download_all_file
 import httpx
 
+from ..._bootstrap import notify_masters
+from ..calc import reload_wuwacalc_module
+from ..localization import init_localization
 from .download_cnb import download_all_file_cnb
 from ..download_utils import check_resource_hash
 from .RESOURCE_PATH import (
@@ -48,6 +51,15 @@ from .RESOURCE_PATH import (
     HASH_PATH,
     HASH_CHECKED_PATH,
 )
+from ..damage.damage import reload_damage_module
+from ..limit_user_card import load_limit_user_card
+from ..map.damage.register import reload_all_register
+from ...wutheringwaves_config import WutheringWavesConfig
+from ..ascension.char import ensure_data_loaded as ensure_char_loaded
+from ..ascension.echo import ensure_data_loaded as ensure_echo_loaded
+from ..ascension.sonata import ensure_data_loaded as ensure_sonata_loaded
+from ..ascension.weapon import ensure_data_loaded as ensure_weapon_loaded
+from ..name_convert import ensure_data_loaded as ensure_name_convert_loaded
 
 async def check_speed(plugin_name, exclude_cnb: bool = False):
     URL_LIB = {
@@ -56,7 +68,6 @@ async def check_speed(plugin_name, exclude_cnb: bool = False):
         "小维3号": "https://ww3.loping151.cn/",
         "小维CNB": "https://cnb.cool/loping151/XutheringWavesUID-Resources/-/git/raw/main/",
     }
-    from ...wutheringwaves_config import WutheringWavesConfig
 
     if exclude_cnb or not WutheringWavesConfig.get_config("ResourceUseCNB").data:
         URL_LIB = {tag: url for tag, url in URL_LIB.items() if "cnb.cool" not in url}
@@ -148,7 +159,7 @@ def get_target_package():
 
     py_ver = f"py{sys.version_info.major}.{sys.version_info.minor}"
 
-    if py_ver not in ["py3.10", "py3.11", "py3.12", "py3.13"]:
+    if py_ver not in ["py3.10", "py3.11", "py3.12", "py3.13", "py3.14"]:
         logger.error(f"[鸣潮·资源下载] 不支持的Python版本: {py_ver}")
         return ""
 
@@ -259,15 +270,6 @@ async def download_all_resource(force: bool = False):
 
 async def reload_all_modules():
     # 强制加载所有 map 数据
-    from ..name_convert import ensure_data_loaded as ensure_name_convert_loaded
-    from ..ascension.char import ensure_data_loaded as ensure_char_loaded
-    from ..ascension.echo import ensure_data_loaded as ensure_echo_loaded
-    from ..ascension.sonata import ensure_data_loaded as ensure_sonata_loaded
-    from ..ascension.weapon import ensure_data_loaded as ensure_weapon_loaded
-    from ..map.damage.register import reload_all_register
-    from ..limit_user_card import load_limit_user_card
-    from ..calc import reload_wuwacalc_module
-    from ..damage.damage import reload_damage_module
     from ...wutheringwaves_wiki.char_wiki_render import clear_wiki_cache
 
     # 在下载完成后强制加载所有数据
@@ -286,7 +288,6 @@ async def reload_all_modules():
         logger.info(f"[鸣潮·加载角色极限面板] 数量: {len(card_list)}")
 
     # 重新加载本地化字典
-    from ..localization import init_localization
     init_localization()
 
     # 重新注册 AI 知识库（仅 AI 启用时生效）
@@ -295,8 +296,6 @@ async def reload_all_modules():
 
 
 async def notify_master_and_restart(reason: str = "构建文件已更新，正在重启..."):
-    from ..._bootstrap import notify_masters
-    from ...wutheringwaves_config import WutheringWavesConfig
     from gsuid_core.buildin_plugins.core_command.core_restart.restart import (
         restart_genshinuid,
     )

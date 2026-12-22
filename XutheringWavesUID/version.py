@@ -1,1 +1,1 @@
-XutheringWavesUID_version = "3.8.1"
+XutheringWavesUID_version = "4.0.0b"

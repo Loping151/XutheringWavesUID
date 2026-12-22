@@ -10,6 +10,7 @@ from .utils import (
     Glacio_Chafe_Role_Ids,
     Fusion_Burst_Role_Ids,
     Tune_Rupture_Role_Ids,
+    Tune_Concord_Role_Ids,
     Tune_Strain_Role_Ids,
     Hack_Shifting_Role_Ids,
     Havoc_Bane_Role_Ids,
@@ -21,6 +22,9 @@ from .utils import (
     temp_def,
     temp_life,
     heal_bonus,
+    cast_hit,
+    cast_skill,
+    cast_variation,
     hit_damage,
     skill_damage,
     attack_damage,
@@ -48,6 +52,15 @@ class Weapon_21010013(WeaponAbstract):
     type = 1
     name = "暗夜长刃·玄明"
 
+    def cast_variation(self, attr: DamageAttribute, isGroup: bool = False):
+        """施放变奏技能"""
+        if attr.char_template != temp_atk:
+            return
+        dmg = f"{self.param(0)}"
+        title = self.get_title()
+        msg = f"施放变奏技能时，攻击提升{dmg}"
+        attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
+
 
 class Weapon_21010015(WeaponAbstract):
     id = 21010015
@@ -59,7 +72,9 @@ class Weapon_21010015(WeaponAbstract):
         """施放共鸣技能"""
         if attr.char_damage != liberation_damage:
             return
-        dmg = f"{self.param(1)}*{self.param(2)}"
+        # 桃祈冷却15秒, 只有1层
+        count = 1 if check_char_id(attr, 1601) else self.param(2)
+        dmg = f"{self.param(1)}*{count}"
         title = self.get_title()
         msg = f"施放共鸣技能时，共鸣解放伤害加成提升{dmg}"
         attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
@@ -238,20 +253,28 @@ class Weapon_21010046(WeaponAbstract):
     type = 1
     name = "驭冕铸雷之权"
 
-    def cast_skill(self, attr: DamageAttribute, isGroup: bool = False):
-        """施放共鸣技能"""
-        if attr.char_damage != hit_damage:
-            return
-        dmg = f"{self.param(1)}"
-        title = self.get_title()
-        msg = f"施放共鸣技能时，重击伤害提升{dmg}"
-        attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
+    def do_action(
+        self,
+        func_list: Union[List[str], str],
+        attr: DamageAttribute,
+        isGroup: bool = False,
+    ):
+        if attr.char_damage == hit_damage and (isGroup or cast_skill in func_list or cast_variation in func_list):
+            dmg = f"{self.param(1)}"
+            title = self.get_title()
+            msg = f"施放变奏技能或共鸣技能时，重击伤害提升{dmg}"
+            attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
+        super().do_action(func_list, attr, isGroup)
 
     def trigger_shield(self, attr: DamageAttribute, isGroup: bool = False):
         """触发护盾"""
         if attr.char_damage != hit_damage:
             return
-        dmg = f"{self.param(3)}*{self.param(4)}"
+        stacks = getattr(attr, "shield_stack_override", None)
+        if stacks is None:
+            stacks = attr.trigger_shield
+        count = min(int(float(self.param(4))), max(0, int(stacks)))
+        dmg = f"{self.param(3)}*{count}"
         title = self.get_title()
         msg = f"自身获得护盾时，重击伤害无视目标{dmg}防御"
         attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
@@ -274,20 +297,21 @@ class Weapon_21010056(WeaponAbstract):
         attr: DamageAttribute,
         isGroup: bool = False,
     ):
-        # 施放变奏技能或附加【异常效应】时才生效
-        if attr.char_damage != liberation_damage:
-            return
-
         title = self.get_title()
-        dmg = f"{self.param(1)}*{self.param(2)}"
-        msg = f"施放变奏技能或附加【异常效应】时，共鸣解放伤害加成提升{dmg}"
-        attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
+        # 施放变奏技能或附加【异常效应】时, 自身(持有者)共鸣解放加成
+        if not self.from_mate and attr.char_damage == liberation_damage:
+            # 不能附加异常效应时只有变奏一层
+            count = self.param(2) if attr.is_env_abnormal() and check_char_id(attr, Abnormal_Role_Ids) else int(isGroup)
+            if count:
+                dmg = f"{self.param(1)}*{count}"
+                msg = f"施放变奏技能或附加【异常效应】时，共鸣解放伤害加成提升{dmg}"
+                attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
         if not attr.is_env_abnormal():
             return
         
         # 满层时，附加【异常效应】的角色全属性伤害加成 (任意可施加异常效应的角色)
-        if check_char_id(attr, Abnormal_Role_Ids):
+        if check_char_id(attr, Abnormal_Role_Ids) and attr.char_damage != heal_bonus:
             dmg2 = f"{self.param(4)}"
             msg = f"满层时附加【异常效应】，全属性伤害加成提升{dmg2}"
             attr.add_dmg_bonus(calc_percent_expression(dmg2), title, msg)
@@ -318,6 +342,7 @@ class Weapon_21010066(WeaponAbstract):
     id = 21010066
     type = 1
     name = "宙算仪轨"
+    team_hooks = ("cast_healing",)
 
     # 防御提升16%。施放共鸣技能时，回复自身8点协奏能量，每20秒可触发1次。造成治疗时，使附近队伍中所有角色的暴击伤害提升20%，持续4秒，同名效果之间不可叠加。
     def cast_healing(self, attr: DamageAttribute, isGroup: bool = False):
@@ -366,20 +391,25 @@ class Weapon_21010076(WeaponAbstract):
         attr: DamageAttribute,
         isGroup: bool = False,
     ):
-        """满层【承天】【载物】"""
-        dmg = f"{self.param(4)}"
+        """【承天】【载物】按获得护盾次数与变奏叠层"""
+        stacks = getattr(attr, "shield_stack_override", None)
+        if stacks is None:
+            stacks = attr.trigger_shield + int(isGroup)
+        count = min(int(self.param(1)), max(0, int(stacks)))
+        if not count:
+            return
         title = self.get_title()
-        msg = f"满层【承天】，暴击伤害提升{dmg}"
+        dmg = f"{self.param(3)}*{count}"
+        msg = f"【承天】，暴击伤害提升{dmg}"
         attr.add_crit_dmg(calc_percent_expression(dmg), title, msg)
 
         if attr.char_damage == hit_damage:
-            dmg = f"{self.param(11)}"
-            title = self.get_title()
-            msg = f"满层【承天】，重击伤害的暴击提升{dmg}"
-            attr.add_crit_rate(calc_percent_expression(dmg), title, msg)
+            if count >= int(self.param(10)):
+                dmg = f"{self.param(11)}"
+                msg = f"满层【承天】，重击伤害的暴击提升{dmg}"
+                attr.add_crit_rate(calc_percent_expression(dmg), title, msg)
 
-            dmg = f"{self.param(8)}"
-            title = self.get_title()
+            dmg = f"{self.param(7)}*{min(count, int(self.param(5)))}"
             msg = f"消耗【载物】，重击伤害无视目标{dmg}防御"
             attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
 
@@ -443,6 +473,22 @@ class Weapon_21010104(WeaponAbstract):
             attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
 
+class Weapon_21010114(WeaponAbstract):
+    id = 21010114
+    type = 1
+    name = "旧齿"
+
+    # 当装配角色为卡卡罗时：造成共鸣解放伤害后，共鸣解放伤害的暴击伤害提升12%，可叠加3层
+    def cast_liberation(self, attr: DamageAttribute, isGroup: bool = False):
+        """造成共鸣解放伤害"""
+        if attr.char_damage != liberation_damage or not check_char_id(attr, 1301):
+            return
+        dmg = f"{self.param(1)}*{self.param(4)}"
+        title = self.get_title()
+        msg = f"造成共鸣解放伤害后，共鸣解放伤害的暴击伤害提升{dmg}"
+        attr.add_crit_dmg(calc_percent_expression(dmg), title, msg)
+
+
 class Weapon_21020011(WeaponAbstract):
     id = 21020011
     type = 2
@@ -460,6 +506,15 @@ class Weapon_21020013(WeaponAbstract):
     type = 2
     name = "暗夜迅刀·黑闪"
 
+    def cast_variation(self, attr: DamageAttribute, isGroup: bool = False):
+        """施放变奏技能"""
+        if attr.char_template != temp_atk:
+            return
+        dmg = f"{self.param(0)}"
+        title = self.get_title()
+        msg = f"施放变奏技能时，攻击提升{dmg}"
+        attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
+
 
 class Weapon_21020015(WeaponAbstract):
     id = 21020015
@@ -469,7 +524,9 @@ class Weapon_21020015(WeaponAbstract):
     def cast_skill(self, attr: DamageAttribute, isGroup: bool = False):
         """施放共鸣技能"""
         if attr.char_template == temp_atk:
-            dmg = f"{self.weapon_detail.param[1][self.weapon_reson_level - 1]}*{self.weapon_detail.param[2][self.weapon_reson_level - 1]}"
+            # 散华、秧秧冷却10秒, 仇远14秒, 只有1层
+            count = 1 if check_char_id(attr, [1102, 1402, 1411]) else self.param(2)
+            dmg = f"{self.param(1)}*{count}"
             title = self.get_title()
             msg = f"施放共鸣技能时，攻击提升{dmg}"
             attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
@@ -562,6 +619,15 @@ class Weapon_21020026(WeaponAbstract):
             dmg = f"{self.weapon_detail.param[1][self.weapon_reson_level - 1]}*{self.weapon_detail.param[3][self.weapon_reson_level - 1]}"
         title = self.get_title()
         msg = f"普攻伤害加成提升{dmg}"
+        attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
+
+    def cast_concerto(self, attr: DamageAttribute, isGroup: bool = False):
+        """消耗协奏能量 (椿已在普攻段计入)"""
+        if attr.char_damage != attack_damage or check_char_id(attr, 1603):
+            return
+        dmg = f"{self.param(4)}"
+        title = self.get_title()
+        msg = f"协奏能量消耗时，普攻伤害加成提升{dmg}"
         attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
 
@@ -700,7 +766,12 @@ class Weapon_21020056(WeaponAbstract):
         dmg = f"{self.param(1)}"
         title = self.get_title()
         msg = f"施放变奏技能或普攻后15秒内，自身造成伤害无视目标{dmg}防御"
-        attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
+        attr.add_snapshot_defense_reduction(calc_percent_expression(dmg), title, msg)
+        return True
+
+    def cast_variation(self, attr: DamageAttribute, isGroup: bool = False):
+        """施放变奏技能"""
+        return self.cast_attack(attr, isGroup)
 
 
 class Weapon_21020064(WeaponAbstract):
@@ -743,7 +814,8 @@ class Weapon_21020066(WeaponAbstract):
     def cast_phantom(self, attr: DamageAttribute, isGroup: bool = False):
         """施放声骸技能"""
         if attr.char_damage == hit_damage:
-            dmg = f"{self.param(2)}%*2"
+            # 同名声骸只触发一次, 只有仇远的技能也视为施放声骸
+            dmg = f"{self.param(2)}%*{2 if check_char_id(attr, 1411) else 1}"
             title = self.get_title()
             msg = f"施放声骸技能时，重击伤害加成提升{dmg}"
             attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
@@ -1013,20 +1085,34 @@ class Weapon_21030013(WeaponAbstract):
     type = 3
     name = "暗夜佩枪·暗星"
 
+    def cast_variation(self, attr: DamageAttribute, isGroup: bool = False):
+        """施放变奏技能"""
+        if attr.char_template != temp_atk:
+            return
+        dmg = f"{self.param(0)}"
+        title = self.get_title()
+        msg = f"施放变奏技能时，攻击提升{dmg}"
+        attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
+
 
 class Weapon_21030015(WeaponAbstract):
     id = 21030015
     type = 3
     name = "停驻之烟"
+    team_hooks = ("cast_extension",)
+
+    def cast_extension(self, attr: DamageAttribute, isGroup: bool = False):
+        """施放延奏技能"""
+        self.buff(attr, isGroup)
 
     def buff(self, attr: DamageAttribute, isGroup: bool = False):
-        """造成伤害"""
+        """施放延奏技能后, 入场角色攻击提升"""
         if isGroup:
             if attr.char_template == temp_atk:
                 dmg = f"{self.weapon_detail.param[1][self.weapon_reson_level - 1]}*{self.weapon_detail.param[2][self.weapon_reson_level - 1]}"
                 title = self.get_title()
                 msg = f"施放延奏技能后，入场角色攻击提升{dmg}"
-                attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
+                attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
 
 
 class Weapon_21030016(WeaponAbstract):
@@ -1097,6 +1183,20 @@ class Weapon_21030034(WeaponAbstract):
     type = 3
     name = "穿击枪-26型"
 
+    # 角色没有受到伤害时，每5秒攻击提升6%，可叠加2层，持续8秒
+    def do_action(
+        self,
+        func_list: Union[List[str], str],
+        attr: DamageAttribute,
+        isGroup: bool = False,
+    ):
+        if attr.char_template != temp_atk:
+            return
+        dmg = f"{self.param(1)}*{self.param(2)}"
+        title = self.get_title()
+        msg = f"没有受到伤害时，攻击提升{dmg}"
+        attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
+
 
 class Weapon_21030043(WeaponAbstract):
     id = 21030043
@@ -1110,6 +1210,20 @@ class Weapon_21030036(WeaponAbstract):
     name = "光影双生"
 
     # 攻击提升12%。造成声骸技能伤害时，重击伤害加深24%，持续6秒；造成重击伤害时，声骸技能伤害加深24%，持续6秒；单次攻击最多享受24%伤害加深。同时拥有两种效果时，造成伤害时无视目标8%防御。
+    def do_action(
+        self,
+        func_list: Union[List[str], str],
+        attr: DamageAttribute,
+        isGroup: bool = False,
+    ):
+        # 主位声骸默认造成声骸技能伤害, 打出重击即同时拥有两种效果
+        if attr.char_damage == hit_damage or cast_hit in func_list:
+            dmg = f"{self.param(6)}"
+            title = self.get_title()
+            msg = f"无视目标{dmg}防御"
+            attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
+        super().do_action(func_list, attr, isGroup)
+
     def cast_phantom(self, attr: DamageAttribute, isGroup: bool = False):
         """施放声骸技能"""
         if attr.char_damage != hit_damage:
@@ -1118,13 +1232,6 @@ class Weapon_21030036(WeaponAbstract):
         title = self.get_title()
         msg = f"造成声骸技能伤害时，重击伤害加深{dmg}"
         attr.add_dmg_deepen(calc_percent_expression(dmg), title, msg)
-
-        # 嘉贝莉娜
-        if attr.role and attr.role.role.roleId == 1208:
-            dmg = f"{self.param(6)}"
-            title = self.get_title()
-            msg = f"无视目标{dmg}防御"
-            attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
 
         return True
 
@@ -1137,13 +1244,6 @@ class Weapon_21030036(WeaponAbstract):
         msg = f"造成重击伤害时，声骸技能伤害加深{dmg}"
         attr.add_dmg_deepen(calc_percent_expression(dmg), title, msg)
 
-        # 嘉贝莉娜
-        if attr.role and attr.role.role.roleId == 1208:
-            dmg = f"{self.param(6)}"
-            title = self.get_title()
-            msg = f"无视目标{dmg}防御"
-            attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
-
         return True
 
 
@@ -1152,16 +1252,33 @@ class Weapon_21030044(WeaponAbstract):
     type = 3
     name = "无眠烈火"
 
+    def cast_variation(self, attr: DamageAttribute, isGroup: bool = False):
+        """施放变奏技能"""
+        if attr.char_damage != skill_damage:
+            return
+        dmg = f"{self.param(0)}"
+        title = self.get_title()
+        msg = f"施放变奏技能时，自身共鸣技能伤害加成提升{dmg}"
+        attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
+
 
 class Weapon_21030045(WeaponAbstract):
     id = 21030045
     type = 3
     name = "相位涟漪"
 
-    def cast_tunebreak(self, attr, isGroup = False):
+    def do_action(
+        self,
+        func_list: Union[List[str], str],
+        attr: DamageAttribute,
+        isGroup: bool = False,
+    ):
+        """队伍中的角色施放谐度破坏技后 (默认触发)"""
+        if not attr.char_attr:
+            return
         title = self.get_title()
         dmg = f"{self.param(1)}"
-        msg = f"全属性伤害加成提升{dmg}"
+        msg = f"施放【谐度破坏技】后，全属性伤害加成提升{dmg}"
         attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
 class Weapon_21030046(WeaponAbstract):
@@ -1180,8 +1297,8 @@ class Weapon_21030046(WeaponAbstract):
         attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
     def env_tune_shifting(self, attr: DamageAttribute, isGroup: bool = False):
-        """震谐·偏移 (持有者为琳奈; 团队场景放行, 经琳奈 _do_buff 给队友)"""
-        if not (isGroup or (attr.role and attr.role.role.roleId == 1509)):
+        """普攻附加震谐/集谐·偏移: 手枪里只有琳奈做得到, 队友持有时由其 _do_buff 驱动"""
+        if not (self.from_mate or check_char_id(attr, 1509)):
             return
         dmg = f"{self.param(3)}*{self.param(4)}"
         title = self.get_title()
@@ -1205,9 +1322,11 @@ class Weapon_21030056(WeaponAbstract):
         """施放共鸣技能时，自身衍射伤害加成提升(叠2层)"""
         if attr.char_attr != CHAR_ATTR_CELESTIAL:
             return
-        dmg = f"{self.param(1)}*{self.param(2)}"
+        # 露希尔冷却16秒, 只有1层
+        count = 1 if check_char_id(attr, 1513) else self.param(2)
+        dmg = f"{self.param(1)}*{count}"
         title = self.get_title()
-        msg = f"衍射加成提升{self.param(1)}*{self.param(2)}层"
+        msg = f"衍射加成提升{dmg}层"
         attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
     def do_action(
@@ -1256,12 +1375,13 @@ class Weapon_21030066(WeaponAbstract):
     id = 21030066
     type = 3
     name = "碎骨"
+    team_hooks = ("env_hack_shifting",)
 
     # 攻击提升{0}。施放变奏技能时，自身普攻伤害加成提升{1}，持续{2}秒。
     # 附加【骇破·偏移】时，自身普攻伤害加成提升{3}，队伍中的角色攻击提升{5}，同名效果不可叠加。
     def cast_variation(self, attr: DamageAttribute, isGroup: bool = False):
         """施放变奏技能时，自身普攻伤害加成提升"""
-        if attr.char_damage != attack_damage:
+        if self.from_mate or attr.char_damage != attack_damage:
             return
         dmg = f"{self.param(1)}"
         title = self.get_title()
@@ -1275,20 +1395,27 @@ class Weapon_21030066(WeaponAbstract):
         isGroup: bool = False,
     ):
         # 自身(持有者)为敌方附加【骇破·偏移】时, 自身普攻加成
-        if check_char_id(attr, Hack_Shifting_Role_Ids) and attr.char_damage == attack_damage:
+        if not self.from_mate and check_char_id(attr, Hack_Shifting_Role_Ids) and attr.char_damage == attack_damage:
             dmg = f"{self.param(3)}"
             title = self.get_title()
             msg = f"附加【骇破·偏移】时普攻加成提升{dmg}"
             attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
-        # 队伍攻击提升: 队伍附加【骇破·偏移】(env)时全队生效, 由露西/丽贝卡 _do_buff 驱动到队友
+        self.env_hack_shifting(attr, isGroup)
+        super().do_action(func_list, attr, isGroup)
+
+    def env_hack_shifting(self, attr: DamageAttribute, isGroup: bool = False):
+        """队伍攻击提升: 附加【骇破·偏移】(env)时全队生效, 由露西/丽贝卡 _do_buff 驱动到队友"""
+        if not (self.from_mate or check_char_id(attr, Hack_Shifting_Role_Ids)):
+            return
+        # 同名效果不可叠加: 露西与丽贝卡都持有时只算一次
+        if any(e.element_msg.startswith(self.name) and "攻击提升" in e.element_value for e in attr.effect):
+            return
         if attr.env_hack_shifting and attr.char_template == temp_atk:
             dmg = f"{self.param(5)}"
             title = self.get_title()
             msg = f"附加【骇破·偏移】时攻击提升{dmg}"
             attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
-
-        super().do_action(func_list, attr, isGroup)
 
 
 class Weapon_21030074(WeaponAbstract):
@@ -1322,6 +1449,7 @@ class Weapon_21030076(WeaponAbstract):
     id = 21030076
     type = 3
     name = "安魂"
+    team_hooks = ("hit_create_healing",)
 
     # 生命值提升{0}。施放共鸣解放时，回复{1}点协奏能量，每{2}秒可触发1次。
     # 重击造成治疗时，队伍中的角色获得【落梦归魂】状态，持续{4}秒。
@@ -1357,6 +1485,22 @@ class Weapon_21030084(WeaponAbstract):
         return True
 
 
+class Weapon_21030086(WeaponAbstract):
+    id = 21030086
+    type = 3
+    name = "喵呜"
+    team_hooks = ("cast_hp_cost",)
+
+    # 生命提升{0}。施放共鸣解放时，回复自身{1}点协奏能量，每20秒可触发1次。每次扣除自身至少{2}生命上限的生命时，
+    # 使自身获得【残耀】，持续10秒，最多叠加3层。拥有3层【残耀】时，消耗所有【残耀】，使附近队伍中所有角色攻击提升{3}，持续30秒。
+    def cast_hp_cost(self, attr: DamageAttribute, isGroup: bool = False):
+        """扣除自身生命"""
+        if attr.char_template != temp_atk:
+            return
+        dmg = f"{self.param(3)}"
+        attr.add_atk_percent(calc_percent_expression(dmg), self.get_title(), f"3层【残耀】，附近队伍中所有角色攻击提升{dmg}")
+
+
 class Weapon_21030094(WeaponAbstract):
     id = 21030094
     type = 3
@@ -1385,34 +1529,21 @@ class Weapon_21030104(WeaponAbstract):
 
     # 造成普攻或重击伤害时，攻击和重击伤害加成提升2.2%，可叠加4层
     def cast_attack(self, attr: DamageAttribute, isGroup: bool = False):
-        """施放普攻"""
-        if attr.char_damage == hit_damage:
-            dmg = f"{self.param(0)}*{self.param(1)}"
-            title = self.get_title()
-            msg = f"造成普攻伤害时，重击伤害加成提升{dmg}"
-            attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
-
-        if attr.char_damage == attack_damage:
-            dmg = f"{self.param(0)}*{self.param(1)}"
-            title = self.get_title()
-            msg = f"造成普攻伤害时，攻击伤害加成提升{dmg}"
+        """造成普攻伤害"""
+        dmg = f"{self.param(0)}*{self.param(1)}"
+        title = self.get_title()
+        if attr.char_template == temp_atk:
+            msg = f"造成普攻或重击伤害时，攻击提升{dmg}"
             attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
+
+        if attr.char_damage == hit_damage:
+            msg = f"造成普攻或重击伤害时，重击伤害加成提升{dmg}"
+            attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
         return True
 
     def cast_hit(self, attr: DamageAttribute, isGroup: bool = False):
-        """施放重击"""
-        if attr.char_damage == hit_damage:
-            dmg = f"{self.param(0)}*{self.param(1)}"
-            title = self.get_title()
-            msg = f"造成重击伤害时，重击伤害加成提升{dmg}"
-            attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
-
-        if attr.char_damage == attack_damage:
-            dmg = f"{self.param(0)}*{self.param(1)}"
-            title = self.get_title()
-            msg = f"造成重击伤害时，攻击伤害加成提升{dmg}"
-            attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
-        return True
+        """造成重击伤害"""
+        return self.cast_attack(attr, isGroup)
 
 
 class Weapon_21040011(WeaponAbstract):
@@ -1431,6 +1562,15 @@ class Weapon_21040013(WeaponAbstract):
     id = 21040013
     type = 4
     name = "暗夜臂铠·夜芒"
+
+    def cast_variation(self, attr: DamageAttribute, isGroup: bool = False):
+        """施放变奏技能"""
+        if attr.char_template != temp_atk:
+            return
+        dmg = f"{self.param(0)}"
+        title = self.get_title()
+        msg = f"施放变奏技能时，攻击提升{dmg}"
+        attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
 
 
 class Weapon_21040015(WeaponAbstract):
@@ -1551,7 +1691,7 @@ class Weapon_21040036(WeaponAbstract):
         dmg = f"{self.param(1)}"
         title = self.get_title()
         msg = f"施放普攻技能时，自身造成伤害无视目标{dmg}防御"
-        attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
+        attr.add_snapshot_defense_reduction(calc_percent_expression(dmg), title, msg)
 
         if attr.env_spectro_deepen:
             dmg = f"{self.param(2)}"
@@ -1625,17 +1765,19 @@ class Weapon_21040046(WeaponAbstract):
         """施放共鸣解放"""
         if attr.char_damage != liberation_damage:
             return
-        if not attr.trigger_shield:
-            return
         dmg = f"{self.param(1)}"
         title = self.get_title()
         msg = f"施放共鸣解放时，自身共鸣解放伤害加成提升{dmg}"
         attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
-        dmg = f"{self.param(3)}*{self.param(5)}"
-        title = self.get_title()
-        msg = f"自身获得护盾时，共鸣解放伤害无视目标{dmg}防御"
-        attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
+        stacks = getattr(attr, "shield_stack_override", None)
+        if stacks is None:
+            stacks = attr.trigger_shield
+        count = min(int(self.param(5)), max(0, int(stacks)))
+        if count:
+            dmg = f"{self.param(3)}*{count}"
+            msg = f"自身获得护盾时，共鸣解放伤害无视目标{dmg}防御"
+            attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
 
         return True
 
@@ -1695,10 +1837,11 @@ class Weapon_21040064(WeaponAbstract):
             msg = f"施放共鸣解放时，获得3层【铁甲】效果，使攻击提升{dmg}"
             attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
 
-        dmg = f"{self.param(1)}*{self.param(0)}"
-        title = self.get_title()
-        msg = f"施放共鸣解放时，获得3层【铁甲】效果，使防御提升{dmg}"
-        attr.add_def_percent(calc_percent_expression(dmg), title, msg)
+        if attr.char_template == temp_def:
+            dmg = f"{self.param(1)}*{self.param(0)}"
+            title = self.get_title()
+            msg = f"施放共鸣解放时，获得3层【铁甲】效果，使防御提升{dmg}"
+            attr.add_def_percent(calc_percent_expression(dmg), title, msg)
 
 
 class Weapon_21040074(WeaponAbstract):
@@ -1814,6 +1957,15 @@ class Weapon_21050013(WeaponAbstract):
     type = 5
     name = "暗夜矩阵·暝光"
 
+    def cast_variation(self, attr: DamageAttribute, isGroup: bool = False):
+        """施放变奏技能"""
+        if attr.char_template != temp_atk:
+            return
+        dmg = f"{self.param(0)}"
+        title = self.get_title()
+        msg = f"施放变奏技能时，攻击提升{dmg}"
+        attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
+
 
 class Weapon_21050015(WeaponAbstract):
     id = 21050015
@@ -1850,7 +2002,7 @@ class Weapon_21050016(WeaponAbstract):
         msg = f"造成共鸣技能伤害时，自身攻击提升{dmg1}"
         attr.add_atk_percent(calc_percent_expression(dmg1), title, msg)
         if attr.sync_strike:
-            dmg2 = f"{self.param(4)}"
+            dmg2 = f"{self.param(4)}*{self.param(2)}"
             msg = f"自身不在场时，该效果攻击额外提升{dmg2}"
             attr.add_atk_percent(calc_percent_expression(dmg2), title, msg)
 
@@ -1931,9 +2083,9 @@ class Weapon_21050027(WeaponAbstract):
             return
         if attr.char_attr != CHAR_ATTR_CELESTIAL:
             return
-        dmg = f"{self.param(0) * 4}"
+        dmg = f"{self.param(0)}*4"
         title = self.get_title()
-        msg = f"对带有【光噪效应】的敌人造成伤害时获得效果：自身衍射伤害提升{dmg}"
+        msg = f"对带有【光噪效应】的敌人造成伤害时，衍射伤害提升{dmg}"
         attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
 
@@ -1957,6 +2109,7 @@ class Weapon_21050036(WeaponAbstract):
     id = 21050036
     type = 5
     name = "星序协响"
+    team_hooks = ("skill_create_healing",)
 
     def skill_create_healing(self, attr: DamageAttribute, isGroup: bool = False):
         """共鸣技能造成治疗"""
@@ -2000,18 +2153,23 @@ class Weapon_21050045(WeaponAbstract):
     type = 5
     name = "玻色星仪"
     
-    def cast_tunebreak(self, attr: DamageAttribute, isGroup: bool = False):
-        dmg = f"{self.param(1)}"
+    def do_action(
+        self,
+        func_list: Union[List[str], str],
+        attr: DamageAttribute,
+        isGroup: bool = False,
+    ):
+        """队伍中的角色施放谐度破坏技后 (默认触发)"""
         title = self.get_title()
-        msg = f"攻击提升{dmg}"
-        attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
-        
+        if attr.char_template == temp_atk:
+            dmg = f"{self.param(1)}"
+            msg = f"施放【谐度破坏技】后，攻击提升{dmg}"
+            attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
+
         if attr.char_damage == attack_damage:
-            dmg2 = f"{self.param(3)}"
-            msg2 = f"普攻伤害加成提升{dmg2}"
-            attr.add_dmg_bonus(calc_percent_expression(dmg2), title, msg2)
-            
-        return True
+            dmg = f"{self.param(2)}"
+            msg = f"施放【谐度破坏技】后，普攻伤害加成提升{dmg}"
+            attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
 class Weapon_21050046(WeaponAbstract):
     id = 21050046
@@ -2083,10 +2241,11 @@ class Weapon_21050056(WeaponAbstract):
             msg = f"普攻伤害加成提升{dmg}"
             attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
-        if attr.role and attr.role.role.roleId == 1607:
+        # 两层需要不同名的声骸技能: 坎特蕾拉、弗洛洛的技能也视为施放声骸
+        if check_char_id(attr, [1607, 1608]):
             dmg = f"{self.param(8)}"
             title = self.get_title()
-            msg = f"无视目标{dmg}%湮灭属性抗性"
+            msg = f"无视目标{dmg}湮灭属性抗性"
             attr.add_enemy_resistance(-calc_percent_expression(dmg), title, msg)
 
 
@@ -2128,8 +2287,8 @@ class Weapon_21050066(WeaponAbstract):
         # 无视目标8%防御
         dmg = f"{self.param(4)}"
         title = self.get_title()
-        msg = f"造成声骸技能伤害后，无视目标{dmg}%防御"
-        attr.add_defense_ignore(calc_percent_expression(dmg), title, msg)
+        msg = f"造成声骸技能伤害后，无视目标{dmg}防御"
+        attr.add_snapshot_defense_reduction(calc_percent_expression(dmg), title, msg)
         if attr.char_damage == phantom_damage:
             dmg = f"{self.param(3)}"
             title = self.get_title()
@@ -2174,7 +2333,7 @@ class Weapon_21050076(WeaponAbstract):
         """施加聚爆效应"""
         if not attr.env_fusion_burst:
             return
-        if not isGroup and attr.char_damage == liberation_damage:
+        if not self.from_mate and attr.char_damage == liberation_damage:
             dmg = f"{self.param(1)}"
             title = self.get_title()
             msg = f"附加聚爆效应时, 共鸣解放伤害加成提升{dmg}"
@@ -2193,7 +2352,7 @@ class Weapon_21050076(WeaponAbstract):
         # 同名 buff 不可叠加, 已在聚爆分支结算则跳过
         if attr.env_fusion_burst:
             return
-        if not isGroup and attr.char_damage == liberation_damage:
+        if not self.from_mate and attr.char_damage == liberation_damage:
             dmg = f"{self.param(1)}"
             title = self.get_title()
             msg = f"附加集谐·偏移时, 共鸣解放伤害加成提升{dmg}"
@@ -2227,6 +2386,7 @@ class Weapon_21050086(WeaponAbstract):
     id = 21050086
     type = 5
     name = "存帧"
+    team_hooks = ("env_glacio_chafe",)
 
     # 攻击提升{0}。附加霜渐效应时，自身冷凝伤害加成提升{1}，持续{2}秒；
     # 队伍中的角色攻击提升{3}，持续{4}秒，同名效果之间不可叠加。
@@ -2237,20 +2397,26 @@ class Weapon_21050086(WeaponAbstract):
         isGroup: bool = False,
     ):
         # 自身(持有者)附加霜渐效应时, 自身冷凝加成
-        if check_char_id(attr, Glacio_Chafe_Role_Ids) and attr.char_attr == CHAR_ATTR_FREEZING:
+        if (
+            not self.from_mate
+            and attr.env_glacio_chafe
+            and check_char_id(attr, Glacio_Chafe_Role_Ids)
+            and attr.char_attr == CHAR_ATTR_FREEZING
+        ):
             dmg = f"{self.param(1)}"
             title = self.get_title()
             msg = f"附加霜渐效应时自身冷凝加成提升{dmg}"
             attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
-        # 队伍攻击提升: 队伍附加【霜渐效应】(env)时全队生效, 由洛瑟菈/绯雪 _do_buff 驱动到队友
-        if attr.env_glacio_chafe and attr.char_template == temp_atk:
+        super().do_action(func_list, attr, isGroup)
+
+    def env_glacio_chafe(self, attr: DamageAttribute, isGroup: bool = False):
+        """队伍攻击提升: 要持有者自己附加霜渐效应, 队友持有时由其 _do_buff 驱动"""
+        if attr.char_template == temp_atk and (self.from_mate or check_char_id(attr, Glacio_Chafe_Role_Ids)):
             dmg = f"{self.param(3)}"
             title = self.get_title()
             msg = f"附加霜渐效应时攻击提升{dmg}"
             attr.add_atk_percent(calc_percent_expression(dmg), title, msg)
-
-        super().do_action(func_list, attr, isGroup)
 
 
 class Weapon_21050094(WeaponAbstract):
@@ -2288,7 +2454,7 @@ class Weapon_21050096(WeaponAbstract):
         isGroup: bool = False,
     ):
         """持有者(穗穗)常态霜渐+治疗, 按常驻双持【染雪色】【生漪】。如校长通过声骸产生治疗，暂不认为是常规玩法; 团队场景经穗穗 _do_buff 驱动"""
-        if not (isGroup or (attr.role and attr.role.role.roleId == 1110)):
+        if not (self.from_mate or check_char_id(attr, 1110)):
             return
 
         if attr.char_template == temp_atk:
@@ -2351,11 +2517,49 @@ class Weapon_21050116(WeaponAbstract):
                     msg = f"共鸣技能伤害无视目标{dmg}导电伤害抗性"
                     attr.add_enemy_resistance(-calc_percent_expression(dmg), title, msg)
 
-            dmg = f"{self.param(3)}"
-            msg = f"自身为登场角色时，目标受到电磁效应伤害加深{dmg}"
-            attr.add_effect_dmg_deepen(calc_percent_expression(dmg), title, msg)
+            if attr.env_electro_flare_deepen:
+                dmg = f"{self.param(3)}"
+                msg = f"自身为登场角色时，目标受到电磁效应伤害加深{dmg}"
+                attr.add_effect_dmg_deepen(calc_percent_expression(dmg), title, msg)
 
         super().do_action(func_list, attr, isGroup)
+
+
+class Weapon_21050126(WeaponAbstract):
+    id = 21050126
+    type = 5
+    name = "魇欲"
+    team_hooks = ("env_tune_concord", "env_tune_rupture")
+
+    # 攻击提升{0}，施放共鸣技能时使自身普攻伤害提升{1}，持续{2}秒。为目标添加【恒谐·偏移】或【震谐·偏移】后，
+    # 使自身热熔伤害加成提升{3}，使队伍中的角色造成的伤害提升{4}，持续{5}秒，同名效果之间不可叠加。
+    def cast_skill(self, attr: DamageAttribute, isGroup: bool = False):
+        """施放共鸣技能"""
+        title = self.get_title()
+        if attr.char_damage == attack_damage:
+            dmg = f"{self.param(1)}"
+            attr.add_dmg_bonus(calc_percent_expression(dmg), title, f"施放共鸣技能时自身普攻伤害提升{dmg}")
+        shifting = getattr(attr, "env_tune_concord", False) or attr.env_tune_rupture
+        if shifting and check_char_id(attr, Tune_Rupture_Role_Ids) and attr.char_attr == CHAR_ATTR_MOLTEN:
+            dmg = f"{self.param(3)}"
+            attr.add_dmg_bonus(calc_percent_expression(dmg), title, f"添加偏移后自身热熔伤害加成提升{dmg}")
+
+    def env_tune_concord(self, attr: DamageAttribute, isGroup: bool = False):
+        """恒谐·偏移: 要持有者自己能附加, 震谐同"""
+        if not (self.from_mate or check_char_id(attr, Tune_Concord_Role_Ids)):
+            return
+        dmg = f"{self.param(4)}"
+        attr.add_dmg_bonus(calc_percent_expression(dmg), self.get_title(), f"添加恒谐·偏移后队伍中的角色造成的伤害提升{dmg}")
+
+    def env_tune_rupture(self, attr: DamageAttribute, isGroup: bool = False):
+        """震谐·偏移"""
+        # 同名效果不可叠加, 恒谐已结算则跳过
+        if getattr(attr, "env_tune_concord", False):
+            return
+        if not (self.from_mate or check_char_id(attr, Tune_Rupture_Role_Ids)):
+            return
+        dmg = f"{self.param(4)}"
+        attr.add_dmg_bonus(calc_percent_expression(dmg), self.get_title(), f"添加震谐·偏移后队伍中的角色造成的伤害提升{dmg}")
 
 
 def register_weapon():

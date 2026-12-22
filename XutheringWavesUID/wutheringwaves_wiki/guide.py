@@ -11,6 +11,7 @@ from gsuid_core.models import Event
 
 from ..utils.name_convert import alias_to_char_name_optional
 from ..utils.resource.RESOURCE_PATH import GUIDE_PATH
+from ..wutheringwaves_config.guide_config import get_excluded_providers
 from ..wutheringwaves_config.wutheringwaves_config import WutheringWavesConfig
 
 guide_map = {
@@ -41,8 +42,6 @@ def _get_guide_dirs(ev: Event, config) -> list[tuple[Path, str]]:
     # 获取群组排除的攻略提供方
     excluded_providers = []
     if ev.group_id:
-        from ..wutheringwaves_config.guide_config import get_excluded_providers
-
         excluded_providers = get_excluded_providers(ev.group_id)
 
     if "all" in config:

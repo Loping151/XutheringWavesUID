@@ -4,8 +4,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from ..utils.image import get_bot_bg
-from ..utils.fonts.waves_fonts import waves_font_18, waves_font_34
+from ..utils.image import CHAIN_COLOR, get_bot_bg
+from ..utils.fonts.waves_fonts import waves_font_12, waves_font_18, waves_font_34
 
 TEXT_PATH = Path(__file__).parent / "texture2d"
 
@@ -104,3 +104,29 @@ def draw_bot_name_badge(
         )
         target.alpha_composite(block, dest)
     ImageDraw.Draw(target).text((dx + 104, dy + 20), bot_name, "white", waves_font_18, "mm")
+
+
+def paste_chain_badge(
+    avatar: Image.Image, chain_count: int, badge_size: int
+) -> None:
+    """把共鸣链色块完整贴在头像右下角，并让数字几何居中。"""
+    badge = Image.new(
+        "RGBA", (badge_size, badge_size), color=(255, 255, 255, 0)
+    )
+    badge_draw = ImageDraw.Draw(badge)
+    badge_draw.rectangle(
+        [0, 0, badge_size - 1, badge_size - 1],
+        fill=CHAIN_COLOR[chain_count] + (int(0.9 * 255),),
+    )
+    badge_draw.text(
+        (badge_size / 2, badge_size / 2),
+        str(chain_count),
+        "white",
+        waves_font_12,
+        "mm",
+    )
+    badge_pos = (
+        max(0, avatar.width - badge_size),
+        max(0, avatar.height - badge_size),
+    )
+    avatar.paste(badge, badge_pos, badge)

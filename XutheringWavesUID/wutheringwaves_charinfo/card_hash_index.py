@@ -20,6 +20,7 @@ from typing import Dict, List, Optional, Tuple
 
 from gsuid_core.logger import logger
 
+from ..utils.resource.constant import SPECIAL_CHAR
 from ..utils.resource.RESOURCE_PATH import CUSTOM_DIRS as TYPE_BASES, IMAGE_EXTS as _IMAGE_EXTS
 
 _lock = threading.RLock()
@@ -212,7 +213,6 @@ def lookup_in(t: str, char_id: str, hash_id: str) -> Optional[Path]:
 
 def lookup_in_pair(t: str, char_id: str, hash_id: str) -> Optional[Path]:
     """像 lookup_in, 但若 char_id 是主角变体 (SPECIAL_CHAR), 在同 pair 内查 (不跨 pair)。"""
-    from ..utils.resource.constant import SPECIAL_CHAR
     for cid in SPECIAL_CHAR.get(str(char_id), [str(char_id)]):
         p = lookup_in(t, cid, hash_id)
         if p is not None:

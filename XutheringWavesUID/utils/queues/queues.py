@@ -140,11 +140,16 @@ class TaskDispatcher:
                 self.running = False
                 self._worker = None
 
-    async def _run_task(self, handler: Callable, data: Any, task_type: str) -> None:
+    async def run(self, task_type: str, data: Any) -> List[Any]:
+        """不排队, 直接执行并返回各处理器的结果"""
+        return [await self._run_task(handler, data, task_type) for handler in list(self.handlers.get(task_type, []))]
+
+    async def _run_task(self, handler: Callable, data: Any, task_type: str) -> Any:
         try:
             result = handler(data)
             if asyncio.iscoroutine(result):
-                await result
+                result = await result
+            return result
         except Exception as e:
             logger.exception(f"[鸣潮·队列] 任务执行错误 ({task_type}): {e}")
 
@@ -197,6 +202,10 @@ def push_item(queue_name: str, item: Any) -> None:
                 dispatcher.running = True
                 logger.warning("[鸣潮·队列] push_item 兜底重置 running=True (worker 存活)")
     dispatcher.emit(queue_name, item)
+
+
+async def run_item(queue_name: str, item: Any) -> List[Any]:
+    return await dispatcher.run(queue_name, item)
 
 
 def event_handler(task_type: str) -> Callable:
