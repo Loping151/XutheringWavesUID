@@ -40,6 +40,8 @@ SONATA_NIGHTLAMP = "冥途夜行之灯"
 SONATA_VIGIL = "衔梦照世之心"
 SONATA_REFLECTION = "镜影流电之瞬"
 SONATA_YEARNING = "茜染怀想之花"
+SONATA_THORNS = "血棘权欲之路"
+SONATA_VOW = "心怀明日之誓"
 
 CHAR_ATTR_FREEZING = "冷凝"
 CHAR_ATTR_CELESTIAL = "衍射"
@@ -62,6 +64,8 @@ phantom_damage = "phantom_damage"
 tunebreak_damage = "tunebreak_damage"
 # 延奏技能伤害
 extension_damage = "extension_damage"
+# 恒谐伤害 (响应段, 无视防御)
+tune_concord_damage = "tune_concord_damage"
 # 治疗效果加成
 heal_bonus = "heal_bonus"
 # 护盾量加成
@@ -95,6 +99,8 @@ cast_unison = "cast_unison"
 cast_concerto = "cast_concerto"
 # 造成治疗
 cast_healing = "cast_healing"
+# 扣除自身生命
+cast_hp_cost = "cast_hp_cost"
 # 释放谐度破坏
 cast_tunebreak = "cast_tunebreak"
 
@@ -144,7 +150,13 @@ Ancient_Role_Ids = [1608, 1109]
 Offtune_Buildup_Role_Ids = [1209]
 
 # 附加震谐·偏移 角色
-Tune_Rupture_Role_Ids = [1509, 1210]
+Tune_Rupture_Role_Ids = [1509, 1210, 1213]
+
+# 附加恒谐·偏移 角色
+Tune_Concord_Role_Ids = [1213]
+
+# 可响应恒谐·干涉 角色
+Tune_Concord_Response_Role_Ids = [1213, 1513]
 
 # 附加集谐·偏移 角色
 Tune_Strain_Role_Ids = [1509, 1211, 1510, 1413]
@@ -184,6 +196,7 @@ AbnormalType = Literal[
 ShiftingType = Literal[
     "TuneRupture",  # 震谐·偏移
     "TuneStrain",  # 集谐·偏移
+    "TuneConcord",  # 恒谐·偏移
 ]
 
 def skill_damage_calc(skillTree: Optional[Dict], skillTreeId: str, skillParamId: str, skillLevel: int) -> str:

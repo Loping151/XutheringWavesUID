@@ -6,7 +6,7 @@ from msgspec import json as msgjson
 from gsuid_core.logger import logger
 
 from .model import WeaponModel
-from .constant import fixed_name
+from .constant import fixed_name, weapon_ratio, display_percent
 from ..resource.RESOURCE_PATH import MAP_DETAIL_PATH
 
 MAP_PATH = MAP_DETAIL_PATH / "weapon"
@@ -109,13 +109,14 @@ def get_weapon_detail(
         effect = effect.replace(f"{_temp}", str(p[min(resonLevel, len(p)) - 1]))
     result.effect = effect
 
+    # 保留计算值。UI 的一位小数字符串不可用于反推武器副属性。
     for stat in result.stats:
-        if stat["isPercent"]:
-            stat["value"] = f"{stat['value'] / 100:.1f}%"
-        elif stat["isRatio"]:
-            stat["value"] = f"{stat['value'] * 100:.1f}%"
+        if stat["isPercent"] or stat["isRatio"]:
+            ratio = float(stat["value"]) / (10000 if stat["isPercent"] else 1)
+            stat["ratio"] = weapon_ratio(ratio)
+            stat["value"] = display_percent(stat["ratio"])
         else:
-            stat["value"] = f"{int(stat['value'])}"
+            stat["value"] = str(int(stat["value"]))
 
     result.sub_effect = {}
     effect_head = result.effect.replace("生命值提升", "生命提升", 1)

@@ -1,10 +1,15 @@
 import sys
 import types
-from typing import List, Union, Optional
+from typing import TYPE_CHECKING, Dict, List, Tuple, Union, Optional
 
 from gsuid_core.logger import logger
 
 from .damage import DamageAttribute
+from ..resource.constant import NAME_ALIAS, SPECIAL_CHAR_INT
+from ..ascension.weapon import WavesWeaponResult, get_weapon_detail
+
+if TYPE_CHECKING:
+    from .team import Teammate
 
 # 跨命名空间共享: 锚定到 sys.modules 防止 abstract.py 在新命名空间重 exec 时
 # 五个 Register 子类拿到全新空 dict。
@@ -60,10 +65,18 @@ class ScoreDetailRegister(WavesRegister):
     _id_cls_map = _shared_map("ScoreDetailRegister")
 
 
+class TeamDetailRegister(WavesRegister):
+    _id_cls_map = _shared_map("TeamDetailRegister")
+
+
 class WeaponAbstract(object):
     id = None
     type = None
     name = None
+    # 只含队伍段的钩子: 装在队友身上时, 队友做了同名动作就触发 (do_team)
+    team_hooks: Tuple[str, ...] = ()
+    # 队友的武器作用到当前角色 (drive_weapon), 「自身」段不生效
+    from_mate = False
 
     def __init__(
         self,
@@ -72,11 +85,6 @@ class WeaponAbstract(object):
         weapon_breach: Union[int, None] = None,
         weapon_reson_level: int = 1,
     ):
-        from ..ascension.weapon import (
-            WavesWeaponResult,
-            get_weapon_detail,
-        )
-
         weapon_detail: WavesWeaponResult = get_weapon_detail(weapon_id, weapon_level, weapon_breach, weapon_reson_level)
         self.weapon_id = weapon_id
         self.weapon_level = weapon_level
@@ -92,6 +100,7 @@ class WeaponAbstract(object):
     ):
         if isinstance(func_list, str):
             func_list = [func_list]
+        func_list = list(func_list)
 
         if isGroup:
             func_list.append("cast_variation")
@@ -117,13 +126,16 @@ class WeaponAbstract(object):
         if attr.env_tune_strain:
             func_list.append("env_tune_strain")
 
+        if getattr(attr, "env_tune_concord", False):
+            func_list.append("env_tune_concord")
+
         if attr.env_tune_shifting():
             func_list.append("env_tune_shifting")
 
         if attr.env_unison:
             func_list.append("env_unison")
 
-        if attr.trigger_shield:
+        if attr.trigger_shield or getattr(attr, "shield_stack_override", None):
             func_list.append("trigger_shield")
 
         func_list.append("cast_phantom")
@@ -135,6 +147,12 @@ class WeaponAbstract(object):
             if callable(method):
                 if method(attr, isGroup):
                     return
+
+    def do_team(self, attr: DamageAttribute, triggers: Tuple[str, ...], isGroup: bool = False):
+        """作为队友的武器, 只跑持有者会触发的队伍段钩子"""
+        for name in self.team_hooks:
+            if name in triggers:
+                getattr(self, name)(attr, isGroup)
 
     def get_title(self):
         return f"{self.name}-{self.weapon_detail.get_resonLevel_name()}"
@@ -242,6 +260,14 @@ class WeaponAbstract(object):
         """集谐·偏移"""
         pass
 
+    def env_tune_concord(self, attr: DamageAttribute, isGroup: bool = False):
+        """恒谐·偏移"""
+        pass
+
+    def cast_hp_cost(self, attr: DamageAttribute, isGroup: bool = False):
+        """扣除自身生命"""
+        pass
+
     def trigger_shield(self, attr: DamageAttribute, isGroup: bool = False):
         """触发护盾"""
         pass
@@ -271,11 +297,25 @@ class EchoAbstract(object):
         """首位装备"""
         return {}
 
+    def team(self, attr: DamageAttribute, title: str):
+        """作为主位声骸时给当前角色的队伍效果(队友装备、或自身效果里的队伍部分)"""
+        pass
+
 
 class CharAbstract(object):
     name = None
     id: Optional[int] = None
     starLevel = None
+    # 上线版本, 如 "4.0"; 4.0 起的角色默认按 3 档防御的敌人算
+    version = ""
+    # 没有队友真实数据时 stat() 的取值, 须与改造前写死的效果等价
+    default_stats: Dict[str, float] = {}
+    # 在队伍里会做的动作; 真实数据装的不是默认武器时, 按它触发该武器的 team_hooks
+    team_triggers: Tuple[str, ...] = ()
+    # 固定配置(没有真实数据)假定的套装与主位声骸; 随环境变化的覆盖 default_gear
+    default_sonata = ""
+    default_echo = 0
+    mate: Optional["Teammate"] = None
 
     def do_buff(
         self,
@@ -292,9 +332,79 @@ class CharAbstract(object):
         :param resonLevel: 武器谐振
         :param isGroup: 是否组队
 
+        attr.mates 有该角色的真实数据时, 链/谐振/面板/武器/套装/主位声骸都按真实数据, 传入的 chain/resonLevel 不用;
+        否则按 chain/resonLevel 与类里的 default_* 假定。套装与主位声骸的队伍效果统一在 _do_gear 结算, _do_buff 只写角色自身的
         """
+        mates = getattr(attr, "mates", None) or {}
+        self.mate = next((mates[i] for i in SPECIAL_CHAR_INT.get(self.id, [self.id]) if i in mates), None)
+        if self.mate:
+            chain, resonLevel = self.mate.chain, self.mate.reson
         attr.add_teammate(self.id)
+        self._weapon_driven = False
         self._do_buff(attr, chain, resonLevel, isGroup)
+        if self.mate and not self._weapon_driven:
+            # 没驱动默认武器的角色, 真实武器的队伍段照样按 team_triggers 触发
+            self._drive_team(attr, resonLevel, isGroup)
+        self._do_gear(attr)
+
+    def default_gear(self, attr: DamageAttribute) -> Tuple[str, int]:
+        """固定配置的 (套装, 主位声骸id)"""
+        return self.default_sonata, self.default_echo
+
+    def _do_gear(self, attr: DamageAttribute):
+        sonata, echo_id = (self.mate.sonata, self.mate.echo_id) if self.mate else self.default_gear(attr)
+        name = NAME_ALIAS.get(self.name, self.name)
+        if sonata:
+            try:
+                from ..map.waves_build.damage import team_sonata
+            except ImportError:
+                pass
+            else:
+                er = self.mate.stats.get("energy_regen", 0) if self.mate else self.default_stats.get("energy_regen", 0)
+                team_sonata(attr, sonata, f"{name}-合鸣效果-{sonata}", er, self.id)
+        echo_clz = WavesEchoRegister.find_class(echo_id) if echo_id else None
+        if echo_clz:
+            echo_clz().team(attr, f"{name}-声骸技能-{echo_clz.name}")
+
+    def stat(self, key: str) -> float:
+        """队友面板数值: 真实数据优先, 否则 default_stats"""
+        if self.mate and key in self.mate.stats:
+            return self.mate.stats[key]
+        return self.default_stats[key]
+
+    def _drive_team(self, attr: DamageAttribute, resonLevel: int, isGroup: bool):
+        weapon_clz = WavesWeaponRegister.find_class(self.mate.weapon_id)
+        if weapon_clz:
+            w = weapon_clz(self.mate.weapon_id, 90, 6, resonLevel)
+            w.from_mate = True
+            w.do_team(attr, self.team_triggers, isGroup)
+
+    def drive_weapon(
+        self,
+        attr: DamageAttribute,
+        weapon_id: int,
+        actions: Union[List[str], str],
+        resonLevel: int,
+        isGroup: bool,
+        direct: bool = False,
+    ):
+        """驱动武器的队伍段: 默认武器按 actions 派发(direct 时直接调这些钩子); 真实数据装的是别的武器时只跑它的 team_hooks"""
+        self._weapon_driven = True
+        if self.mate and self.mate.weapon_id and self.mate.weapon_id != weapon_id:
+            self._drive_team(attr, resonLevel, isGroup)
+            return
+        weapon_clz = WavesWeaponRegister.find_class(weapon_id)
+        if not weapon_clz:
+            return
+        w = weapon_clz(weapon_id, 90, 6, resonLevel)
+        w.from_mate = True
+        if not direct:
+            w.do_action(actions, attr, isGroup)
+            return
+        for action in [actions] if isinstance(actions, str) else actions:
+            method = getattr(w, action, None)
+            if callable(method):
+                method(attr, isGroup)
 
     def _do_buff(
         self,

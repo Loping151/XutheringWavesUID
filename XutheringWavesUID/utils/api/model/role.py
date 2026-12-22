@@ -178,10 +178,10 @@ class RoleDetailData(BaseModel):
         self,
         skill_type: Literal["常态攻击", "共鸣技能", "共鸣解放", "变奏技能", "共鸣回路", "谐度破坏"],
     ):
-        skill_level = 1
+        skill_level = 0  # 技能参数从零开始
         _skill = self._dedup_skills().get(skill_type)
         if _skill:
-            skill_level = _skill.level - 1
+            skill_level = max(0, _skill.level - 1)
         return skill_level
 
     def _dedup_skills(self) -> Dict[str, SkillData]:

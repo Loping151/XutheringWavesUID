@@ -7,7 +7,8 @@ from msgspec import json as msgjson
 from gsuid_core.logger import logger
 
 from .model import CharacterModel
-from .constant import fixed_name, sum_percentages
+from ..name_convert import easy_id_to_name
+from .constant import fixed_name, node_percent, sum_percentages
 from ..resource.RESOURCE_PATH import MAP_DETAIL_PATH
 
 MAP_PATH = MAP_DETAIL_PATH / "char"
@@ -139,18 +140,22 @@ def get_char_detail(char_id: Union[str, int], level: int, breach: Union[int, Non
     for key, value in char_data["skillTree"].items():
         skill_info = value.get("skill", {})
         name = skill_info.get("name", "")
-        if name in fixed_name and breach >= 3:
+        if name in fixed_name and breach >= 2:
             name = name.replace("提升", "").replace("全", "")
             if name not in result.fixed_skill:
                 result.fixed_skill[name] = "0%"
 
             try:
-                result.fixed_skill[name] = sum_percentages(skill_info["param"][0], result.fixed_skill[name])
-                result.node_values.setdefault(name, []).append(float(str(skill_info["param"][0]).rstrip("%")))
+                points = float(str(skill_info["param"][0]).rstrip("%"))
+                if name in ("攻击", "生命", "防御"):
+                    points = node_percent(points)
+                if breach >= 3:
+                    result.fixed_skill[name] = sum_percentages(points, result.fixed_skill[name])
+                result.node_values.setdefault(name, []).append(points)
             except (IndexError, KeyError, TypeError, ValueError) as e:
                 logger.warning(f"[鸣潮·角色升级] get_char_detail param[0] failed for char_id {char_id}, skill {name}: {e}")
 
-        if skill_info.get("type") == "固有技能":
+        if skill_info.get("type") == "固有技能" and breach >= (2 if key == "4" else 4):
             for i, orig_name in enumerate(fixed_name):
                 if skill_info["desc"].startswith(orig_name) or skill_info["desc"].startswith(f"{char_data['name']}的{orig_name}"):
                     name = orig_name.replace("提升", "").replace("全", "")
@@ -211,7 +216,5 @@ def get_char_model(char_id: Union[str, int]) -> Optional[CharacterModel]:
         return None
     model = CharacterModel(**char_id_data[str(char_id)])
     if not model.name:
-        from ..name_convert import easy_id_to_name
-
         model.name = easy_id_to_name(str(char_id))
     return model

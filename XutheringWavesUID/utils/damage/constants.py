@@ -1,6 +1,3 @@
-# 效应基础值
-fusion_burst_explosion_base = 3674
-
 # 聚爆效应 (对目标) 层数 → 倍率, 索引 = 层数 - 1; 模态结算倍率与此表相同
 fusion_burst_layer_multi = [
     0.8400,  # 1层 84.00%

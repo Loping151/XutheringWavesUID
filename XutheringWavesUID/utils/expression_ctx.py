@@ -10,7 +10,8 @@ from gsuid_core.logger import logger
 from .calculate import get_calc_map, get_builtin_calc_map, calc_phantom_entry, calc_phantom_score, get_total_score_bg
 from .damage.utils import Hack_Shifting_Role_Ids, comma_separated_number
 from .char_info_utils import get_all_role_detail_info
-from .damage.abstract import DamageRankRegister, ScoreDetailRegister
+from .damage.abstract import DamageRankRegister, TeamDetailRegister, ScoreDetailRegister
+from .damage.team import team_damage_detail
 from .damage.modal import get_role_modal, get_modal_name
 from .api.model import RoleDetailData
 from .ascension.sonata import detect_combo_sonata
@@ -99,6 +100,7 @@ class WavesCharRank(BaseModel):
     modal: str = ""  # 模态 key (无模态角色为空)
     modal_name: str = ""
     phantoms: Optional[List[WavesPhantomRank]] = None  # 单声骸评分明细 (仅有效套装时上传)
+    teams: Optional[List[dict]] = None  # 队伍排行 [{"m": 队友id, "d": 期望伤害}]; None 为本次没算
     weight_id: str = ""  # 自定义权重 ID (仅展示, 不上传)
 
     def to_rank_dict(self):
@@ -120,17 +122,27 @@ class WavesCharRank(BaseModel):
         }
         if self.phantoms:
             data["phantoms"] = [p.model_dump() for p in self.phantoms]
+        if self.teams is not None:
+            data["teams"] = self.teams
         return data
 
 
-async def get_waves_char_rank(uid, all_role_detail, need_expected_damage=False, need_overall_score=False):
+async def get_waves_char_rank(uid, all_role_detail, need_expected_damage=False, need_overall_score=False, with_teams=False):
     if not all_role_detail:
         all_role_detail = await get_all_role_detail_info(uid)
-    return _compute_char_rank(all_role_detail, need_expected_damage, need_overall_score)
+    return _compute_char_rank(all_role_detail, need_expected_damage, need_overall_score, with_teams)
 
 
-def _compute_one_char_rank(role_detail, need_expected_damage=False, need_overall_score=False):
-    """单角色评分计算; role_detail 可为 dict 或 RoleDetailData。
+def role_box(all_role_detail) -> dict:
+    """{roleId: 面板}, 供 team_damage_detail 找队友"""
+    temp = all_role_detail.values() if isinstance(all_role_detail, dict) else all_role_detail or []
+    return {
+        str(r.role.roleId if isinstance(r, RoleDetailData) else r["role"]["roleId"]): r for r in temp
+    }
+
+
+def _compute_one_char_rank(role_detail, need_expected_damage=False, need_overall_score=False, box=None, built=None):
+    """单角色评分计算; role_detail 可为 dict 或 RoleDetailData。box 为 {roleId: 面板} 时一并算队伍排行, built 跨主C 复用队友。
 
     入参/返回值均可 pickle, 供 gsuid_core.pool.to_process 丢进程池并行调用。
     """
@@ -142,6 +154,7 @@ def _compute_one_char_rank(role_detail, need_expected_damage=False, need_overall
     overall_score = 0.0
     calc: WuWaCalc = WuWaCalc(role_detail)
     expected_damage = None
+    teams = None
 
     sonataName = ""
     expected_name = ""
@@ -209,8 +222,23 @@ def _compute_one_char_rank(role_detail, need_expected_damage=False, need_overall
                 calc.role_card = calc.enhance_summation_card_value(calc.phantom_card)
                 calc.damageAttribute = calc.card_sort_map_to_attribute(calc.role_card)
                 _, expected_damage = rankDetail["func"](calc.damageAttribute, role_detail)
+                rank_ok = str(expected_damage).replace(",", "").isdigit()
                 expected_damage = comma_separated_number(expected_damage)
                 expected_name = rankDetail["title"]
+                # 排行项没算出、或计算模块过旧(无队伍白名单)时不报 teams
+                if box and rank_ok and TeamDetailRegister._id_cls_map:
+                    try:
+                        teams = []
+                        for team in team_damage_detail(role_detail.role.roleId, box, built):
+                            _, team_damage = team["func"](calc.card_sort_map_to_attribute(calc.role_card), role_detail)
+                            if not str(team_damage).replace(",", "").isdigit():
+                                raise ValueError(f"{team['title']}: {team_damage}")
+                            team_damage = int(comma_separated_number(team_damage))
+                            if team_damage > 0:
+                                teams.append({"m": team["mates"], "d": team_damage})
+                    except Exception as e:
+                        logger.warning(f"[鸣潮·队伍排行] 队伍伤害计算失败 {role_detail.role.roleId}: {e!r}")
+                        teams = None
 
         if need_overall_score:
             try:
@@ -258,18 +286,21 @@ def _compute_one_char_rank(role_detail, need_expected_damage=False, need_overall
             "modal": modal,
             "modal_name": get_modal_name(role_detail.role.roleId, modal),
             "phantoms": phantom_ranks if sonataName else None,
+            "teams": teams,
             "weight_id": (calc.calc_temp or {}).get("_cw_id", "") if isinstance(calc.calc_temp, dict) else "",
         }
     )
 
 
-def _compute_char_rank(all_role_detail, need_expected_damage=False, need_overall_score=False):
+def _compute_char_rank(all_role_detail, need_expected_damage=False, need_overall_score=False, with_teams=False):
     if isinstance(all_role_detail, dict):
         temp = all_role_detail.values()
     else:
         temp = all_role_detail if all_role_detail else []
+    box = role_box(all_role_detail) if with_teams else None
+    built = {}
     return [
-        _compute_one_char_rank(role_detail, need_expected_damage, need_overall_score)
+        _compute_one_char_rank(role_detail, need_expected_damage, need_overall_score, box, built)
         for role_detail in temp
     ]
 

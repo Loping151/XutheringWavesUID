@@ -1,6 +1,8 @@
 from typing import Any, Dict, Tuple
 from gsuid_core.logger import logger
 
+from .custom_weight import override_calc
+
 def calc_phantom_entry(*args, **kwargs) -> Tuple[float, float]:
     try:
         from .waves_build.calculate import calc_phantom_entry as _func
@@ -23,8 +25,6 @@ def get_calc_map(*args, role=None, **kwargs) -> Dict:
     """role: 该角色面板数据, 条件权重按其共鸣链/专武配置取。"""
     char_id = args[2] if len(args) > 2 else kwargs.get("char_id")
     try:
-        from .custom_weight import override_calc
-
         custom = override_calc(char_id, role)
         if custom is not None:
             return custom

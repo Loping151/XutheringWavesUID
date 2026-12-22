@@ -1,4 +1,7 @@
+import math
+import struct
 from typing import Union
+from decimal import Decimal
 
 fixed_name = [
     "暴击提升",
@@ -22,17 +25,27 @@ fixed_name = [
 ]
 
 
-def sum_percentages(*args):
-    total = 0.0
-    for percent in args:
-        try:
-            # 去除百分号并转换为浮点数
-            num = float(percent.rstrip("%"))
-            total += num
-        except ValueError:
-            return f"输入的百分比格式不正确: '{percent}'"
+def _single(value):
+    return struct.unpack("<f", struct.pack("<f", value))[0]
 
-    return f"{total:.1f}%"
+
+def weapon_ratio(ratio):
+    """武器副属性成长先取整到万分值"""
+    return math.floor(_single(ratio * 10000)) * 1e-4
+
+
+def node_percent(points):
+    """技能树百分比按单精度取整到万分值, 返回百分数"""
+    return int(_single(_single(points / 100) * 10000)) / 100
+
+
+def sum_percentages(*args):
+    total = sum((Decimal(str(v).strip().rstrip("%")) for v in args), Decimal(0))
+    return format(total.normalize(), "f") + "%"
+
+
+def display_percent(value):
+    return f"{math.floor(round(value * 1000, 9)) / 10:.1f}%"
 
 
 def sum_numbers(*args):
