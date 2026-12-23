@@ -14,7 +14,7 @@ from gsuid_core.utils.image.convert import convert_img
 
 from ..utils.hint import error_reply
 from ..utils.char_state import pop_pending_advice
-from ..utils.char_info_utils import PATTERN, get_char_detail_for_id
+from ..utils.char_info_utils import PATTERN, ECHO_WORD, PANEL_WORD, get_char_detail_for_id
 from ..utils.api.model import RoleDetailData
 from ..utils.database.models import WavesBind
 from ..utils.error_reply import WAVES_CODE_103
@@ -139,12 +139,12 @@ async def _resolve_self_uid(bot: Bot, ev: Event):
     return uid, user_id
 
 _CW = r"[cC][wW]_[0-9a-zA-Z]{8}"
-_PH_QT = ("声骸", "声骇", "生骸")
+_PH_QT = tuple(ECHO_WORD.split("|"))
 _CHAR = rf"(?:(?!换){PATTERN[: PATTERN.rindex('{')]}){{1,15}}"
-_PRE = r"(?:声骸|声骇|生骸|圣遗物|主词条|词条|武器|专武|共鸣链|合鸣|套装|角色|暴击|暴伤|爆伤|攻击|生命|防御|属伤|共鸣效率|[1-4][cC]|[cC][1-4]|[0-6零一二三四五六满]链)"
+_PRE = rf"(?:{ECHO_WORD}|圣遗物|主词条|词条|武器|专武|共鸣链|合鸣|套装|角色|暴击|暴伤|爆伤|攻击|生命|防御|属伤|共鸣效率|[1-4][cC]|[cC][1-4]|[0-6零一二三四五六满]链)"
 _CHANGE = rf"(?:{_PRE}[^换]*?(?=替?换))?(?:替?换[^换]*)*"
-_MB = "面板|面版|面包|🍞|mb"
-_RF = "刷新|更新|upd"
+_MB = f"{PANEL_WORD}|mb"
+_RF = "刷新|更新|涮新|跟新|upd"
 _RF_RE = re.compile(_RF)
 
 
@@ -527,10 +527,14 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
         "更新角色信息",
         "刷新面板",
         "刷新面版",
+        "刷新面扳",
+        "跟新面板",
+        "涮新面板",
         "刷新面包",
         "刷新🍞",
         "更新面板",
         "更新面版",
+        "更新面扳",
         "更新面包",
         "更新🍞",
         "强制刷新",
@@ -548,6 +552,7 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
         "更新mb",
         "面板",
         "面版",
+        "面扳",
         "面包",
         "🍞",
         "upd🍞",
@@ -822,7 +827,7 @@ async def _send_char_detail(bot: Bot, ev: Event, char: str):
 
 
 @waves_char_fallback.on_regex(
-    rf"^(?P<waves_id>\d{{9}})?(?P<char>{PATTERN})(?P<query_type>练度|声骸)$",
+    rf"^(?P<waves_id>\d{{9}})?(?P<char>{PATTERN})(?P<query_type>练度|{ECHO_WORD})$",
     block=False,
 )
 async def send_char_detail_msg2_typo(bot: Bot, ev: Event):
@@ -830,7 +835,7 @@ async def send_char_detail_msg2_typo(bot: Bot, ev: Event):
     if "换" in char:
         return
     if _RF_RE.search(char):
-        if _RF_RE.sub("", char) or ev.regex_dict.get("query_type") == "声骸":
+        if _RF_RE.sub("", char) or ev.regex_dict.get("query_type") != "练度":
             return await _reroute_refresh(bot, ev)
         return
     plan = await _weight_plan(bot, ev, char)
@@ -901,7 +906,7 @@ async def _send_char_detail_typo(bot: Bot, ev: Event):
 
 
 @waves_new_char_detail.on_regex(
-    rf"^(?P<lead_space>\s+)?(?:(?P<cw1>{_CW})\s*)?(?:(?P<waves_id>\d{{9}})\s*)?(?P<char>{_CHAR})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>面板|面版|面包|🍞|mb|limit|(?:声骸|声骇|生骸)(?=替?换)|伤害(?P<damage>(\d+)?))(?:\s*(?P<waves_id_tail>\d{{9}}))?(?:\s*(?P<cw3>{_CW}))?(?P<is_pk>pk|对比|PK|比|比较)?[\s,，]*(?P<change_list>{_CHANGE})\s*(?P<cw4>{_CW})?\s*$",
+    rf"^(?P<lead_space>\s+)?(?:(?P<cw1>{_CW})\s*)?(?:(?P<waves_id>\d{{9}})\s*)?(?P<char>{_CHAR})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB}|limit|(?:{ECHO_WORD})(?=替?换)|伤害(?P<damage>(\d+)?))(?:\s*(?P<waves_id_tail>\d{{9}}))?(?:\s*(?P<cw3>{_CW}))?(?P<is_pk>pk|对比|PK|比|比较)?[\s,，]*(?P<change_list>{_CHANGE})\s*(?P<cw4>{_CW})?\s*$",
     block=True,
 )
 async def send_char_detail_msg2(bot: Bot, ev: Event):
@@ -1052,14 +1057,14 @@ async def _send_char_detail2(bot: Bot, ev: Event):
             return
 
 
-_LOOSE_KW = r"(?:声骸|声骇|生骸|武器|专武|共鸣链|合鸣|套装|模态|主词条|[1-4][cC]|[cC][1-4]|[0-6零一二三四五六满]链)"
-_LOOSE_QT = "面板|面版|面包|🍞|mb|limit|伤害|优化|提升|yh|练度|权重|qz|排行"
-_LOOSE_CHAR = rf"(?:(?!换|替换|更换|声骸|声骇|生骸|{_LOOSE_QT}){PATTERN[: PATTERN.rindex('{')]}){{1,15}}?"
+_LOOSE_KW = rf"(?:{ECHO_WORD}|武器|专武|共鸣链|合鸣|套装|模态|主词条|[1-4][cC]|[cC][1-4]|[0-6零一二三四五六满]链)"
+_LOOSE_QT = rf"{_MB}|limit|伤害|优化|提升|yh|练度|权重|qz|排行"
+_LOOSE_CHAR = rf"(?:(?!换|替换|更换|{ECHO_WORD}|{_LOOSE_QT}){PATTERN[: PATTERN.rindex('{')]}){{1,15}}?"
 
 
 @waves_char_fallback.on_regex(
     rf"^(?!.*(?:评分|評分|查分|分析))(?P<waves_id>\d{{9}})?(?P<char>{_LOOSE_CHAR})"
-    rf"(?![^换\s]*?(?:声骸|声骇|生骸)替?换)(?!(?:声骸|声骇|生骸)?(?:{_LOOSE_QT}))"
+    rf"(?![^换\s]*?(?:{ECHO_WORD})替?换)(?!(?:{ECHO_WORD})?(?:{_LOOSE_QT}))"
     rf"\s*(?=.*?{_LOOSE_KW})(?P<change_list>{_CHANGE})$",
     block=False,
 )

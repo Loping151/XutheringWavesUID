@@ -6,6 +6,7 @@ from ..utils.hint import error_reply
 from ..utils.custom_weight import prepare_plan, using
 from ..utils.at_help import ruser_id, is_intl_uid, intl_unavailable_msg
 from .draw_echo_list import get_draw_list
+from ..utils.char_info_utils import ECHO_WORD
 from ..utils.error_reply import WAVES_CODE_103
 from ..utils.database.models import WavesBind
 
@@ -13,7 +14,7 @@ sv_waves_echo_list = SV("声骸展示", priority=3)
 
 
 @sv_waves_echo_list.on_regex(
-    r"^(?P<command>声骸列表|查询声骸列表|我的声骸|声骸仓库|声骸|声骇|sh)(?P<pages>\d+)?$",
+    rf"^(?P<command>(?:查询|我的)?(?:{ECHO_WORD})(?:列表|仓库)?|sh)(?P<pages>\d+)?$",
     block=True,
     to_ai="""查询自己的声骸仓库列表（按 cost、套装、词条评分排序）。
 

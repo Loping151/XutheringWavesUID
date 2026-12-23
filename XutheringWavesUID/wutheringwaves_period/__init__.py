@@ -13,6 +13,7 @@ sv_period = SV("waves资源简报")
 
 _SEND_PERIOD_KEYWORDS = with_refresh_alias((
     "星声",
+    "星生",
     "xs",
     "星声统计",
     "简报",

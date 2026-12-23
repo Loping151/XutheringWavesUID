@@ -436,7 +436,7 @@ async def update_gacha_log_by_cloud(bot: Bot, ev: Event):
 
 
 @sv_gacha_log.on_fullmatch(
-    ("抽卡记录", "抽卡記錄", "查看抽卡记录", "我的抽卡记录", "gacha", "ckjl", "抽卡", "抽卡分析", "抽卡统计", "抽卡查询"),
+    ("抽卡记录", "抽卡記錄", "抽卡纪录", "抽取记录", "查看抽卡记录", "我的抽卡记录", "gacha", "ckjl", "抽卡", "抽卡分析", "抽卡统计", "抽卡查询"),
     block=True,
     to_ai="""查询用户已导入的鸣潮抽卡记录统计图（各卡池总抽数、距离保底、出货历史、欧非指数等）。
 
@@ -643,7 +643,7 @@ async def send_gacha_rank_info(bot: Bot, ev: Event):
 
 
 @sv_gacha_rank.on_command(
-    ("非酋榜", "群非酋榜", "抽卡记录非", "欧皇榜", "群欧皇榜", "欧狗榜", "群欧狗榜"),
+    ("非酋榜", "群非酋榜", "抽卡记录非", "抽卡非排行", "欧皇榜", "群欧皇榜", "欧狗榜", "群欧狗榜", "抽卡欧排行", "抽卡总排行", "抽卡总排名", "抽卡总榜"),
     block=True,
 )
 async def send_gacha_rank_tip(bot: Bot, ev: Event):

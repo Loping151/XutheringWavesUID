@@ -27,12 +27,15 @@ sv_waves_rank_matrix = SV("waves矩阵总排行", priority=0)
 sv_waves_rank_matrix_list = SV("waves矩阵排行", priority=0)
 
 
-_MATRIX_BOARD = r"(?:(?:矩阵|jz)(?:单队|队伍)?|单队(?:矩阵)?)"
-_MATRIX_TEAM = r"(?!单队|队伍|群|总)[一-鿿·\d\s,，、/|]{3,20}?"
+_RANK_WORD = r"(?:排行榜|排行|排名)"
+_SLASH_BOARD = r"(?:(?:冥歌)?(?:海墟|海虚|海嘘|海旭)(?:无尽)?|hx(?:无尽)?|无尽(?:深渊|海墟)?|无限|冥海)(?:总分|分数|积分)?"
+_SINGLE_TEAM = r"(?:单队|队伍|组队|小队|编队)"
+_MATRIX_BOARD = rf"(?:(?:终焉矩阵|终焉|矩阵|距阵|钜阵|jz){_SINGLE_TEAM}?|单队(?:矩阵)?)(?:总分|分数|积分)?"
+_MATRIX_TEAM = rf"(?!{_SINGLE_TEAM}|群|总|分数|积分)[一-鿿·\d\s,，、/|+＋&-]{{3,20}}?"
 
 
 def _is_matrix_single_team_command(ev: Event) -> bool:
-    return "单队" in ev.raw_text or "队伍" in ev.raw_text or "dd" in ev.raw_text or "dw" in ev.raw_text
+    return re.search(rf"{_SINGLE_TEAM}|dd|dw", ev.raw_text) is not None
 
 
 def _parse_matrix_rank_args(ev: Event, strict: bool):
@@ -54,6 +57,7 @@ _ABYSS_KEYWORDS = (
     "深渊",
     "逆境深塔",
     "深塔",
+    "神塔",
     "超载",
     "超载区",
     "稳定",
@@ -67,6 +71,7 @@ _MATRIX_KEYWORDS = (
     "终焉矩阵",
     "矩阵叠兵",
     "距阵",
+    "钜阵",
     "矩阵分数",
     "查询矩阵",
     "奇点扩张",
@@ -293,7 +298,7 @@ async def send_waves_matrix_info(bot: Bot, ev: Event):
 
 
 @sv_waves_rank_slash.on_regex(
-    r"^(?:(?:无尽|冥海|(?:海墟|海虚|hx)(?:无尽)?)总(?:排行榜|排行|排名)|(?:wj|hx)z(?:ph|pm))(?P<pages>\d+)?$",
+    rf"^(?:{_SLASH_BOARD}总(?:{_RANK_WORD}|榜)|(?:wj|hx)z(?:phb?|pm))\s*(?P<pages>\d+)?\s*$",
     block=True,
     to_ai='''查询全体冥歌海墟无尽层总排行（跨群）。
 
@@ -313,7 +318,7 @@ async def send_waves_rank_slash_info(bot: Bot, ev: Event):
 
 
 @sv_waves_rank_slash_list.on_regex(
-    r"^(?:群?(?:无尽|冥海|(?:海墟|海虚|hx)(?:无尽)?)群?(?:排行榜|排行|排名)|(?:wj|hx)(?:ph|pm))(?P<pages>\d+)?$",
+    rf"^(?:群?{_SLASH_BOARD}群?{_RANK_WORD}|(?:wj|hx)(?:phb?|pm))\s*(?P<pages>\d+)?\s*$",
     block=True,
     to_ai='''查询本群冥歌海墟无尽层排行，仅群聊可用。
 
@@ -336,9 +341,9 @@ async def send_waves_rank_slash_list_info(bot: Bot, ev: Event):
 
 @sv_waves_rank_matrix.on_regex(
     (
-        rf"^(?:{_MATRIX_BOARD}总(?:排行榜|排行|排名)|矩阵总榜|(?:矩阵|jz(?:dd|dw)?)z(?:ph|pm))(?P<pages>\d+(?![一-鿿]))?(?P<team>[\s,，、/|]*[一-鿿\d][\s\S]*)?$",
-        rf"^矩阵(?P<team>{_MATRIX_TEAM})(?:单队|队伍)?总(?:排行榜|排行|排名)(?P<pages>\d+)?$",
-        rf"^(?P<team>{_MATRIX_TEAM})矩阵(?:单队|队伍)?总(?:排行榜|排行|排名)(?P<pages>\d+)?$",
+        rf"^(?:{_MATRIX_BOARD}总(?:{_RANK_WORD}|榜)|(?:矩阵|jz(?:dd|dw)?)z(?:phb?|pm))(?P<pages>\d+(?![一-鿿]))?(?P<team>[\s,，、/|]*[一-鿿\d][\s\S]*)?$",
+        rf"^{_MATRIX_BOARD}(?P<team>{_MATRIX_TEAM}){_SINGLE_TEAM}?总(?:{_RANK_WORD}|榜)\s*(?P<pages>\d+)?\s*$",
+        rf"^(?P<team>{_MATRIX_TEAM}){_MATRIX_BOARD}总(?:{_RANK_WORD}|榜)\s*(?P<pages>\d+)?\s*$",
     ),
     block=True,
     to_ai='''查询全体终焉矩阵积分总排行（跨群）。
@@ -373,9 +378,9 @@ async def send_waves_rank_matrix_info(bot: Bot, ev: Event):
 
 @sv_waves_rank_matrix_list.on_regex(
     (
-        rf"^(?:群?{_MATRIX_BOARD}群?(?:排行榜|排行|排名)|群矩阵|jz(?:dd|dw)?q?(?:ph|pm))(?P<pages>\d+(?![一-鿿]))?(?P<team>[\s,，、/|]*[一-鿿\d][\s\S]*)?$",
-        rf"^矩阵(?P<team>{_MATRIX_TEAM})(?:单队|队伍)?群?(?:排行榜|排行|排名)(?P<pages>\d+)?$",
-        rf"^(?P<team>{_MATRIX_TEAM})矩阵(?:单队|队伍)?群?(?:排行榜|排行|排名)(?P<pages>\d+)?$",
+        rf"^(?:群?{_MATRIX_BOARD}群?{_RANK_WORD}|群矩阵|(?:矩阵|jz(?:dd|dw)?)q?(?:phb?|pm))(?P<pages>\d+(?![一-鿿]))?(?P<team>[\s,，、/|]*[一-鿿\d][\s\S]*)?$",
+        rf"^群?{_MATRIX_BOARD}(?P<team>{_MATRIX_TEAM}){_SINGLE_TEAM}?群?{_RANK_WORD}\s*(?P<pages>\d+)?\s*$",
+        rf"^(?P<team>{_MATRIX_TEAM}){_MATRIX_BOARD}群?{_RANK_WORD}\s*(?P<pages>\d+)?\s*$",
     ),
     block=True,
     to_ai='''查询本群终焉矩阵积分排行，仅群聊可用。

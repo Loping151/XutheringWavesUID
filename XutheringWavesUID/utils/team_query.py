@@ -18,7 +18,8 @@ from .resource.constant import SPECIAL_CHAR_INITIAL, SPECIAL_CHAR_RANK_MAP
 
 TEAM_SIZE = 3
 
-_SEP = re.compile(r"[\s,，、/|]+")
+TEAM_SEP = r"[\s,，、/|+＋&-]"
+_SEP = re.compile(rf"{TEAM_SEP}+")
 _MEMBER_COND = re.compile(rf"({COND_PATTERN}|(?<!\d)[0-6](?!\d))")
 _FORMAT_HINT = f"请输入{TEAM_SIZE}个角色名，或{TEAM_SIZE}字首字缩写（如：爱达千、6爱达千）"
 _NOT_FOUND_HINT = "未找到指定角色，请检查输入！"

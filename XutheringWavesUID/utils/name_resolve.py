@@ -17,7 +17,7 @@ from . import name_convert
 from .name_convert import char_name_to_char_id, ensure_data_loaded
 from .fuzzy_match import fuzzy_suggest
 
-_REFRESH_RE = re.compile("刷新|更新")
+_REFRESH_RE = re.compile("刷新|更新|涮新|跟新")
 
 
 @dataclass(frozen=True)

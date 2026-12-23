@@ -6,6 +6,9 @@ from .resource.constant import SPECIAL_CHAR, SPECIAL_CHAR_RANK_MAP
 from .resource.RESOURCE_PATH import PLAYER_PATH
 
 PATTERN = r"[\u4e00-\u9fa5a-zA-Z0-9\U0001F300-\U0001FAFF\U00002600-\U000027BF\U00002B00-\U00002BFF\U00003200-\U000032FF-—·()（）]{1,15}"
+# 含常见错别字
+ECHO_WORD = "声骸|声骇|声孩|生骸|生孩"
+PANEL_WORD = "面板|面版|面扳|面包|🍞"
 
 async def get_all_role_detail_info_list(
     uid: str,

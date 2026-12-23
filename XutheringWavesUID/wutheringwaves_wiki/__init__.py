@@ -34,6 +34,8 @@ _PERIOD = (
 )
 _INFO = r"信息|详情|情报|查询|一览|列表|配置|打法|buff|boss|怪物|敌人|信物|xx"
 _SEP = r"[\s,，、.。:：]*"
+_TYPE_TYPOS = {"共鸣链子": "共鸣链", "共鸣连": "共鸣链", "链子": "共鸣链", "命坐": "命座", "专务": "专武"}
+_TYPE_TYPO_WORD = rf"(?<!掉)(?:{'|'.join(_TYPE_TYPOS)})"
 
 
 def _challenge_pattern(names: str) -> str:
@@ -78,7 +80,7 @@ def _period_of(ev: Event) -> str:
 
 
 @sv_waves_guide.on_regex(
-    rf"^(?!(?:长刃|迅刀|讯刀|佩枪|臂铠|臂甲|音感仪)武器$)(?P<wiki_name>{PATTERN}?)\s*(?P<wiki_type>共鸣链|共鳴鏈|gml|命座|天赋|天賦|技能|jn|图鉴|圖鑑|专武|武器|專武|wiki|介绍|介紹|回路|操作|机制|機制|jz)(?:介绍|介紹)?$",
+    rf"^(?!(?:长刃|迅刀|讯刀|佩枪|臂铠|臂甲|音感仪)武器$)(?P<wiki_name>{PATTERN}?)\s*(?P<wiki_type>{_TYPE_TYPO_WORD}|共鸣链|共鳴鏈|gml|命座|天赋|天賦|技能|jn|图鉴|圖鑑|专武|武器|專武|wiki|介绍|介紹|回路|操作|机制|機制|jz)(?:介绍|介紹)?$",
     block=True,
     to_ai="""查询鸣潮角色/武器/声骸的 wiki 图（图鉴、共鸣链、技能、机制、专武介绍等）。
 
@@ -98,6 +100,7 @@ Args:
 async def send_waves_wiki(bot: Bot, ev: Event):
     wiki_name = ev.regex_dict.get("wiki_name", "")
     wiki_type = ev.regex_dict.get("wiki_type", "")
+    wiki_type = _TYPE_TYPOS.get(wiki_type, wiki_type)
 
     at_sender = True if ev.group_id else False
     if wiki_type in ("共鸣链", "共鳴鏈", "gml", "命座", "天赋", "天賦", "技能", "jn", "回路", "操作", "机制", "機制", "jz"):
@@ -177,7 +180,7 @@ async def send_waves_wiki(bot: Bot, ev: Event):
 
 @sv_waves_guide.on_fullmatch(("dps榜", "Dps榜", "DPS榜"), block=True)
 @sv_waves_guide.on_regex(
-    rf"^(?P<char>{PATTERN})\s*(?:攻略|教程|gl)$",
+    rf"^(?P<char>{PATTERN})\s*(?:攻略|功略|教程|gl)$",
     block=True,
     to_ai="""查询某角色的攻略图（社区作者贡献的配装/共鸣链优先级/技能加点/伤害分析等）。
 
@@ -275,7 +278,7 @@ async def send_tower_challenge_info(bot: Bot, ev: Event):
         await bot.send(im)
 
 @sv_waves_slash_info.on_regex(
-    _challenge_pattern("冥歌海墟|海墟|海虚|海旭|冥海|无尽深渊|无尽|無盡|hx|wj"),
+    _challenge_pattern("冥歌海墟|海墟|海虚|海嘘|海旭|冥海|无尽深渊|无尽|無盡|hx|wj"),
     block=True,
     to_ai="""查询冥歌海墟（无尽/冥海）某期的全 Buff 信物列表图。
 
@@ -299,7 +302,7 @@ async def send_slash_challenge_info(bot: Bot, ev: Event):
 
 
 @sv_waves_matrix_info.on_regex(
-    _challenge_pattern("终焉矩阵|矩阵|矩陣|距阵|距陣|matrix|jz"),
+    _challenge_pattern("终焉矩阵|矩阵|矩陣|距阵|距陣|钜阵|matrix|jz"),
     block=True,
     to_ai="""查询全息矩阵（终焉矩阵）某期的关卡配置图（稳态协议+奇点扩张，含 Buff、敌人、推荐角色）。
 

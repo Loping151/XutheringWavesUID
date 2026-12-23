@@ -1,5 +1,6 @@
 import re
 from typing import Tuple
+from unicodedata import numeric
 
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
@@ -16,14 +17,14 @@ from .draw_total_rank_card import draw_total_rank
 from .draw_phantom_rank_card import draw_phantom_rank_img
 from .draw_phantom_total_rank_card import draw_phantom_total_rank
 from .pagination import normalize_rank_page
-from ..utils.char_info_utils import PATTERN
+from ..utils.char_info_utils import PATTERN, ECHO_WORD
 from ..utils import name_convert
 from ..utils.fuzzy_match import fuzzy_suggest
 from ..utils.name_resolve import resolve_char
 from ..utils.name_convert import char_id_to_char_name, char_name_to_char_id
 from ..utils.damage.modal import get_modal_key_by_name
 from ..utils.rank_cond import COND_PATTERN, RankCond, parse_rank_cond, signature_hint, split_char_cond
-from ..utils.team_query import match_team
+from ..utils.team_query import TEAM_SEP, match_team
 from ..utils.util import use_longest_keyword
 
 sv_waves_phantom_rank = SV("ww声骸排行", priority=2)
@@ -37,7 +38,9 @@ sv_waves_team_total_rank = SV("ww队伍总排行", priority=0)
 
 # 筛选与角色名用空格分开写: 65 爱 0 达 0 千
 _SPACED_COND = r"[0-6][0-5]?[链命鏈]?"
-_SPACED_TEAM = r"[\s,，、/|]+".join([rf"(?:{_SPACED_COND}[\s,，、/|]+)?{PATTERN}"] * 3) + rf"(?:[\s,，、/|]+{_SPACED_COND})?"
+_SPACED_TEAM = rf"{TEAM_SEP}+".join([rf"(?:{_SPACED_COND}{TEAM_SEP}+)?{PATTERN}"] * 3) + rf"(?:{TEAM_SEP}+{_SPACED_COND})?"
+_TEAM_WORD = r"(?:(?:队伍|配队|组队|编队|小队|团队|阵容|队)(?:伤害)?|dw)"
+_RANK_WORD = r"(?:排行榜|排行|排名|拍行|phb?|pm)"
 
 
 def _rank_cond(ev: Event, char: str) -> Tuple[str, RankCond]:
@@ -81,7 +84,7 @@ async def _send_team_rank(bot: Bot, ev: Event, text: str, total: bool) -> bool:
 
 
 @sv_waves_rank_list.on_regex(
-    rf"^(?!群?(?:角色)?持有率)(?P<char>{PATTERN})(?:排行|排行榜|排名|ph|pm)\s*(?P<cond>{COND_PATTERN})?\s*(?P<pages>\d+)?\s*(?P<cw>[cC][wW]_[0-9a-zA-Z]{{8}})?\s*$",
+    rf"^(?!群?(?:角色)?持有率)(?P<char>{PATTERN}){_RANK_WORD}\s*(?P<cond>{COND_PATTERN})?\s*(?P<pages>\d+)?\s*(?P<cw>[cC][wW]_[0-9a-zA-Z]{{8}})?\s*$",
     block=True,
     to_ai="""查询本群某角色的排行（伤害或评分），仅群聊可用。
 
@@ -98,12 +101,12 @@ Args:
 """,
 )
 async def send_rank_card(bot: Bot, ev: Event):
-    if await _send_team_rank(bot, ev, ev.regex_dict.get("char").replace("本群", "").replace("群", ""), total=False):
+    if await _send_team_rank(bot, ev, ev.regex_dict.get("char").replace("本群", "").replace("群", "").replace("伤害", ""), total=False):
         return
     if not ev.group_id:
         return await bot.send("请在群聊中使用")
 
-    char = ev.regex_dict.get("char")
+    char = ev.regex_dict.get("char").replace("平分", "评分")
     pages = normalize_rank_page(ev.regex_dict.get("pages"))
 
     rank_type = "伤害"
@@ -156,7 +159,7 @@ async def send_rank_card(bot: Bot, ev: Event):
 
 
 @sv_waves_phantom_rank.on_regex(
-    rf"^(?P<char>{PATTERN})?(?:声骸排行|声骸排名|声骸排行榜|shph|shpm)(?P<pages>\d+)?$",
+    rf"^(?:本?群)?(?P<char>{PATTERN})?(?:(?:{ECHO_WORD})群?(?:排行榜|排行|排名)|sh(?:phb?|pm))\s*(?P<pages>\d+)?\s*$",
     block=True,
     to_ai="""查询本群某角色的单声骸分数排行，仅群聊可用。
 
@@ -198,7 +201,7 @@ async def send_phantom_rank_card(bot: Bot, ev: Event):
 
 
 @sv_waves_rank_all_list.on_regex(
-    rf"^(?P<char>{PATTERN})(?:总排行榜|总排行|总排名|zph|zpm)\s*(?P<cond>{COND_PATTERN})?\s*(?P<pages>\d+)?\s*(?P<modal>\S+)?$",
+    rf"^(?P<char>{PATTERN})(?:总排行榜|总排行|总排名|zphb?|zpm)\s*(?P<cond>{COND_PATTERN})?\s*(?P<pages>\d+)?\s*(?P<modal>\S+)?$",
     block=True,
     to_ai="""查询全体某角色的排行（伤害或评分，跨群）。
 
@@ -212,9 +215,9 @@ Args:
 """,
 )
 async def send_all_rank_card(bot: Bot, ev: Event):
-    if await _send_team_rank(bot, ev, ev.regex_dict.get("char"), total=True):
+    if await _send_team_rank(bot, ev, ev.regex_dict.get("char").replace("伤害", ""), total=True):
         return
-    char = ev.regex_dict.get("char")
+    char = ev.regex_dict.get("char").replace("平分", "评分")
     pages = normalize_rank_page(ev.regex_dict.get("pages"))
 
     rank_type = "伤害"
@@ -258,7 +261,7 @@ async def send_all_rank_card(bot: Bot, ev: Event):
 
 
 @sv_waves_rank_total_list.on_regex(
-    r"^(练度总排行|练度总排行榜|练度总排名|ldzph|ldzpm)(?P<pages>\d+)?$",
+    r"^(?:练度总(?:排行榜|排行|排名|榜)|总练度(?:排行榜|排行|排名|榜)|ldz(?:phb?|pm))\s*(?P<pages>\d+)?\s*$",
     block=True,
     to_ai="""查询全体练度总排行（账号综合练度评分跨群）。
 
@@ -277,7 +280,7 @@ async def send_total_rank_card(bot: Bot, ev: Event):
 
 
 @sv_waves_phantom_total_rank.on_regex(
-    rf"^(?P<char>{PATTERN})?(?:声骸总排行|声骸总榜|shzph|shzpm)\s*(?P<pages>\d+)?$",
+    rf"^(?P<char>{PATTERN})?(?:(?:{ECHO_WORD})总(?:排行榜|排行|排名|榜)|shz(?:phb?|pm))\s*(?P<pages>\d+)?\s*$",
     block=True,
     to_ai="""查询全体某角色的单声骸分数排行（跨群）。
 
@@ -310,7 +313,7 @@ async def send_phantom_total_rank_card(bot: Bot, ev: Event):
         await bot.send(res.wrap(im, canonical_cmd) if res else im)
 
 
-_SEND_RANK_LIST_CARD_KEYWORDS = ("练度排行", "群练度排行", "练度群排行", "练度群排行榜", "练度排名", "群练度排名", "练度群排名", "ldph", "ldpm", "ld排行", "ld排名")
+_SEND_RANK_LIST_CARD_KEYWORDS = ("练度排行", "练度排行榜", "群练度排行", "群练度排行榜", "群总练度排行", "练度群排行", "练度群排行榜", "练度排名", "群练度排名", "练度群排名", "ldph", "ldpm", "ld排行", "ld排名")
 
 
 @sv_waves_rank_local_list.on_command(
@@ -338,20 +341,35 @@ async def send_rank_list_card(bot: Bot, ev: Event):
     await bot.send(im)
 
 
-def _team_patterns(rank: str) -> Tuple[str, ...]:
-    head, tail = r"^(?!.*矩阵|群?jz)", rf"\s*(?P<cond>{COND_PATTERN})?\s*(?P<pages>\d+)?\s*$"
+def _team_patterns(total: bool) -> Tuple[str, ...]:
+    """依次为: 角色在前(心2队排行 / 心队伍2排行 / 心队伍排行2), 三人分开写, 三人带筛选分开写, 角色在后或漏写"""
+    head = r"^(?!.*(?:矩阵|距阵|终焉|单队)|群?jz)"
+    middle = r"\s*(?P<middle>[1-9])?\s*"
+    if total:
+        rank = r"(?:总(?:排行榜|排行|排名|榜)|z(?:phb?|pm))"
+        board = rf"(?:{_TEAM_WORD}{middle}{rank}|总{_TEAM_WORD}(?:{_RANK_WORD}|榜))"
+    else:
+        head += rf"(?!.*总{_TEAM_WORD})(?:本?群)?"
+        rank = rf"群?(?<!总){_RANK_WORD}"
+        board = rf"{_TEAM_WORD}{middle}(?:{rank}|群?榜)"
+    before = r"(?:第?(?<!\d)(?P<before>[1-9一二三四五六七八九])\s*)?"
+    team = r"(?P<team>[1-9](?!\d))?"
+    tail = rf"\s*(?P<cond>{COND_PATTERN})?\s*(?P<pages>\d+)?\s*$"
     return (
-        rf"{head}(?P<char>{PATTERN})队伍{rank}(?P<team>[1-9](?!\d))?{tail}",
-        rf"{head}(?P<char>{PATTERN}(?:[\s,，、/|]+{PATTERN}?){{2}})\s*(?:队伍)?{rank}{tail}",
-        rf"{head}(?P<char>{_SPACED_TEAM})\s*(?:队伍)?{rank}{tail}",
+        rf"{head}(?P<char>(?!{_TEAM_WORD}){PATTERN}?)\s*{before}{board}{team}{tail}",
+        rf"{head}(?P<char>{PATTERN}(?:{TEAM_SEP}+{PATTERN}?){{2}})\s*(?:{board}|{rank}){tail}",
+        rf"{head}(?P<char>{_SPACED_TEAM})\s*(?:{board}|{rank}){tail}",
+        rf"{head}{board}\s*(?P<char>(?![\d\s]*$){PATTERN}?(?:{TEAM_SEP}+{PATTERN}?){{0,2}}?)?{team}{tail}",
     )
 
 
 async def _team_rank_command(bot: Bot, ev: Event, total: bool):
-    text = ev.regex_dict.get("char")
+    text = (ev.regex_dict.get("char") or "").replace("本群", "").replace("群", "")
+    if not text:
+        return await bot.send(f"[鸣潮] 请指定角色或队伍，如【{PREFIX}心队伍{'总' if total else ''}排行】")
     if await _send_team_rank(bot, ev, text, total):
         return
-    if re.search(r"[\s,，、/|]", text):
+    if re.search(TEAM_SEP, text):
         return
     if not total and not ev.group_id:
         return await bot.send("请在群聊中使用")
@@ -363,7 +381,7 @@ async def _team_rank_command(bot: Bot, ev: Event, total: bool):
     hint = signature_hint(cond, char_name_to_char_id(char), char)
     if hint:
         return await bot.send(hint)
-    team = int(ev.regex_dict.get("team") or 1)
+    team = int(numeric(next(filter(None, map(ev.regex_dict.get, ("team", "middle", "before"))), "1")))
     pages = normalize_rank_page(ev.regex_dict.get("pages"))
 
     canonical_cmd = f"{PREFIX}{char}队伍{'总' if total else ''}排行{team} {cond.token}".strip()
@@ -375,7 +393,7 @@ async def _team_rank_command(bot: Bot, ev: Event, total: bool):
 
 
 @sv_waves_team_rank.on_regex(
-    _team_patterns(r"群?(?<!总)(?:排行|排行榜|排名)"),
+    _team_patterns(total=False),
     block=True,
     to_ai="""查询本群某角色带指定队伍的伤害排行，仅群聊可用。
 
@@ -394,7 +412,7 @@ async def send_team_rank_card(bot: Bot, ev: Event):
 
 
 @sv_waves_team_total_rank.on_regex(
-    _team_patterns(r"总(?:排行|排行榜|排名)"),
+    _team_patterns(total=True),
     block=True,
     to_ai="""查询全体某角色带指定队伍的伤害排行（跨群）。
 

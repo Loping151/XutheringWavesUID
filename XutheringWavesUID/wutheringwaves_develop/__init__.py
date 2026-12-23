@@ -13,7 +13,7 @@ role_develop = SV("waves角色培养")
 
 
 @role_develop.on_regex(
-    rf"^(?P<develop_list>({PATTERN})(?:\s+{PATTERN})*?)\s*(?:养成|培养|培养成本|材料|yc)(?:\s*(?P<skill_levels>[\d,\s]+))?$",
+    rf"^(?P<develop_list>({PATTERN})(?:\s+{PATTERN})*?)\s*(?:养成|培养|培养成本|陪养|配养|材料|yc)(?:\s*(?P<skill_levels>[\d,\s]+))?$",
     block=True,
     to_ai="""查询鸣潮角色养成（突破+天赋升级）所需材料一览图。
 
