@@ -50,4 +50,4 @@ homepage = "https://github.com/Loping151/XutheringWavesUID"
 repository = "https://github.com/Loping151/XutheringWavesUID"
 
 [tool.gsuid]
-require_plugins = [{ id = "core_kuro", min_version = "0.1.1", repo = "https://github.com/Loping151/core_kuro", branch = "main" }]
+require_plugins = [{ id = "core_kuro", min_version = "0.1.2", repo = "https://github.com/Loping151/core_kuro", branch = "main" }]

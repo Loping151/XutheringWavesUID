@@ -1,6 +1,7 @@
 import json
 import random
 import string
+from pathlib import Path
 from typing import Any, Dict, List, Tuple, Union, Literal, Optional, AbstractSet
 
 from gsuid_core.logger import logger
@@ -8,6 +9,7 @@ from gsuid_core.logger import logger
 from core_kuro.api import KuroApi
 from ..util import timed_async_cache
 from ..constants import WAVES_GAME_ID
+from ..error_reply import WAVES_CODE_999
 from ..database.models import WavesBind, WavesUser
 from ..resource.RESOURCE_PATH import CACHE_PATH
 from ...wutheringwaves_config import WutheringWavesConfig
@@ -66,6 +68,12 @@ def generate_random_jwt_token() -> str:
     payload = "".join(random.choice(chars) for _ in range(58))
     signature = "".join(random.choice(chars) for _ in range(43))
     return f"eyJhbGciOiJIUzI1NiJ9.{payload}.{signature}"
+
+
+def _raise_if_cached(resp: KuroApiResp, path: Path):
+    """网络故障且有缓存时抛出，由调用方返回缓存"""
+    if resp.code == WAVES_CODE_999 and path.is_file():
+        raise ConnectionError(resp.msg)
 
 
 class WavesApi(KuroApi):
@@ -196,6 +204,7 @@ class WavesApi(KuroApi):
             try:
                 info = await self._waves_request(BASE_DATA_URL, "POST", header, data=data)
                 base_info_path = CACHE_PATH / "base_info"
+                _raise_if_cached(info, base_info_path / f"{roleId}.json")
                 base_info_path.mkdir(parents=True, exist_ok=True)
                 with open(base_info_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(info.model_dump(), ensure_ascii=False, indent=4))
@@ -250,6 +259,7 @@ class WavesApi(KuroApi):
             try:
                 role_info = await self._waves_request(ROLE_DATA_URL, "POST", header, data=data)
                 role_info_path = CACHE_PATH / "role_info"
+                _raise_if_cached(role_info, role_info_path / f"{roleId}.json")
                 role_info_path.mkdir(parents=True, exist_ok=True)
                 with open(role_info_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(role_info.model_dump(), ensure_ascii=False, indent=4))
@@ -291,6 +301,7 @@ class WavesApi(KuroApi):
             try:
                 role_detail = await self._waves_request(ROLE_DETAIL_URL, "POST", header, data=data)
                 role_detail_path = CACHE_PATH / "role_detail"
+                _raise_if_cached(role_detail, role_detail_path / f"{roleId}_{charId}.json")
                 role_detail_path.mkdir(parents=True, exist_ok=True)
                 with open(role_detail_path / f"{roleId}_{charId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(role_detail.model_dump(), ensure_ascii=False, indent=4))
@@ -318,6 +329,7 @@ class WavesApi(KuroApi):
             try:
                 calabash_data = await self._waves_request(CALABASH_DATA_URL, "POST", header, data=data)
                 calabash_data_path = CACHE_PATH / "calabash_data"
+                _raise_if_cached(calabash_data, calabash_data_path / f"{roleId}.json")
                 calabash_data_path.mkdir(parents=True, exist_ok=True)
                 with open(calabash_data_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(calabash_data.model_dump(), ensure_ascii=False, indent=4))
@@ -345,6 +357,7 @@ class WavesApi(KuroApi):
             try:
                 skin_data = await self._waves_request(SKIN_DATA_URL, "POST", header, data=data)
                 skin_data_path = CACHE_PATH / "skin_data"
+                _raise_if_cached(skin_data, skin_data_path / f"{roleId}.json")
                 skin_data_path.mkdir(parents=True, exist_ok=True)
                 with open(skin_data_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(skin_data.model_dump(), ensure_ascii=False, indent=4))
@@ -372,6 +385,7 @@ class WavesApi(KuroApi):
             try:
                 motor_data = await self._waves_request(MOTOR_DATA_URL, "POST", header, data=data)
                 motor_data_path = CACHE_PATH / "motor_data"
+                _raise_if_cached(motor_data, motor_data_path / f"{roleId}.json")
                 motor_data_path.mkdir(parents=True, exist_ok=True)
                 with open(motor_data_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(motor_data.model_dump(), ensure_ascii=False, indent=4))
@@ -406,6 +420,7 @@ class WavesApi(KuroApi):
             try:
                 explore_data = await self._waves_request(EXPLORE_DATA_URL, "POST", header, data=data)
                 explore_data_path = CACHE_PATH / "explore_data"
+                _raise_if_cached(explore_data, explore_data_path / f"{roleId}.json")
                 explore_data_path.mkdir(parents=True, exist_ok=True)
                 with open(explore_data_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(explore_data.model_dump(), ensure_ascii=False, indent=4))
@@ -433,6 +448,7 @@ class WavesApi(KuroApi):
             try:
                 challenge_data = await self._waves_request(CHALLENGE_DATA_URL, "POST", header, data=data)
                 challenge_data_path = CACHE_PATH / "challenge_data"
+                _raise_if_cached(challenge_data, challenge_data_path / f"{roleId}.json")
                 challenge_data_path.mkdir(parents=True, exist_ok=True)
                 with open(challenge_data_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(challenge_data.model_dump(), ensure_ascii=False, indent=4))
@@ -459,6 +475,7 @@ class WavesApi(KuroApi):
             try:
                 abyss_data = await self._waves_request(TOWER_DETAIL_URL, "POST", header, data=data)
                 abyss_data_path = CACHE_PATH / "abyss_data"
+                _raise_if_cached(abyss_data, abyss_data_path / f"{roleId}.json")
                 abyss_data_path.mkdir(parents=True, exist_ok=True)
                 with open(abyss_data_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(abyss_data.model_dump(), ensure_ascii=False, indent=4))
@@ -486,6 +503,7 @@ class WavesApi(KuroApi):
             try:
                 abyss_index = await self._waves_request(TOWER_INDEX_URL, "POST", header, data=data)
                 abyss_index_path = CACHE_PATH / "abyss_index"
+                _raise_if_cached(abyss_index, abyss_index_path / f"{roleId}.json")
                 abyss_index_path.mkdir(parents=True, exist_ok=True)
                 with open(abyss_index_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(abyss_index.model_dump(), ensure_ascii=False, indent=4))
@@ -513,6 +531,7 @@ class WavesApi(KuroApi):
             try:
                 slash_index = await self._waves_request(SLASH_INDEX_URL, "POST", header, data=data)
                 slash_index_path = CACHE_PATH / "slash_index"
+                _raise_if_cached(slash_index, slash_index_path / f"{roleId}.json")
                 slash_index_path.mkdir(parents=True, exist_ok=True)
                 with open(slash_index_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(slash_index.model_dump(), ensure_ascii=False, indent=4))
@@ -540,6 +559,7 @@ class WavesApi(KuroApi):
             try:
                 slash_detail = await self._waves_request(SLASH_DETAIL_URL, "POST", header, data=data)
                 slash_detail_path = CACHE_PATH / "slash_detail"
+                _raise_if_cached(slash_detail, slash_detail_path / f"{roleId}.json")
                 slash_detail_path.mkdir(parents=True, exist_ok=True)
                 with open(slash_detail_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(slash_detail.model_dump(), ensure_ascii=False, indent=4))
@@ -567,6 +587,7 @@ class WavesApi(KuroApi):
             try:
                 matrix_index = await self._waves_request(MATRIX_INDEX_URL, "POST", header, data=data)
                 matrix_index_path = CACHE_PATH / "matrix_index"
+                _raise_if_cached(matrix_index, matrix_index_path / f"{roleId}.json")
                 matrix_index_path.mkdir(parents=True, exist_ok=True)
                 with open(matrix_index_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(matrix_index.model_dump(), ensure_ascii=False, indent=4))
@@ -594,6 +615,7 @@ class WavesApi(KuroApi):
             try:
                 matrix_detail = await self._waves_request(MATRIX_DETAIL_URL, "POST", header, data=data)
                 matrix_detail_path = CACHE_PATH / "matrix_detail"
+                _raise_if_cached(matrix_detail, matrix_detail_path / f"{roleId}.json")
                 matrix_detail_path.mkdir(parents=True, exist_ok=True)
                 with open(matrix_detail_path / f"{roleId}.json", "w", encoding="utf-8") as f:
                     f.write(json.dumps(matrix_detail.model_dump(), ensure_ascii=False, indent=4))
