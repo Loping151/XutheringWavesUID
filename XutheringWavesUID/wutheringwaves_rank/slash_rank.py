@@ -562,7 +562,7 @@ async def draw_slash_rank_list(bot: Bot, ev: Event, page: int = 1):
 
     # 获取头像
     tasks = [
-        get_avatar(rank.user_id, getattr(rank, "sender_avatar", ""))
+        get_avatar(rank.user_id, getattr(rank, "sender_avatar", ""), ev=ev)
         for rank in rankInfoList_display
     ]
     results = await asyncio.gather(*tasks)

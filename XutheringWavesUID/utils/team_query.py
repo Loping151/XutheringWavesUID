@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from itertools import product
+from itertools import combinations, product
 from typing import Set, Dict, List, Tuple, Union, Iterator, Optional
 
 from .name_convert import (
@@ -14,6 +14,7 @@ from .name_convert import (
 )
 from .rank_cond import COND_PATTERN, RankCond, parse_rank_cond
 from .ascension.char import get_char_model
+from .damage.abstract import TeamDetailRegister
 from .resource.constant import SPECIAL_CHAR_INITIAL, SPECIAL_CHAR_RANK_MAP
 
 TEAM_SIZE = 3
@@ -41,7 +42,7 @@ def _get_initial_index() -> Dict[str, List[int]]:
             name = char_id_to_char_name(char_id)
             if not name:
                 continue
-            mapped_id = int(SPECIAL_CHAR_RANK_MAP.get(char_id, char_id))
+            mapped_id = _main_id(char_id)
             # 秧秧·玄翎 秧/玄、陆·赫斯 陆/赫 都收; 漂泊者的属性字走 SPECIAL_CHAR_INITIAL
             parts = [name] if char_id in SPECIAL_CHAR_RANK_MAP else name.split("·")
             for part in parts:
@@ -59,20 +60,39 @@ def _get_initial_index() -> Dict[str, List[int]]:
     return _initial_index
 
 
-def _pick_by_reference(candidates: List[int], ref_id: int) -> int:
-    """优先同属性; 同属性内/无同属性时取角色 id 后两位最接近的。"""
-    ref_model = get_char_model(ref_id)
-    ref_attr = ref_model.attributeId if ref_model else None
+def _main_id(char_id: Union[int, str]) -> int:
+    """漂泊者归一到主 id"""
+    return int(SPECIAL_CHAR_RANK_MAP.get(str(char_id), char_id))
 
-    same_attr = []
-    if ref_attr is not None:
-        for char_id in candidates:
-            model = get_char_model(char_id)
-            if model and model.attributeId == ref_attr:
-                same_attr.append(char_id)
 
-    pool = same_attr or candidates
-    return min(pool, key=lambda char_id: (abs(char_id % 100 - ref_id % 100), char_id))
+def team_boards() -> Dict[int, List[Tuple[int, ...]]]:
+    """{主C id: [队友id, ...]}, 顺序即队伍序号"""
+    return {int(char_id): [t["mates"] for t in teams] for char_id, teams in TeamDetailRegister._id_cls_map.items()}
+
+
+def _pick_team(candidates: List[List[int]]) -> List[int]:
+    """各字候选里选彼此距离最近的一组: 正好是一支已有队伍 > 角色间距离之和 > id 后两位之差。
+
+    两名角色的距离: 不同属性 +1, 没在任何已有队伍里同队 +2
+    """
+    teams = {
+        frozenset(map(_main_id, (main, *mates))) for main, board in team_boards().items() for mates in board
+    }
+    partners = {pair for team in teams for pair in combinations(sorted(team), 2)}
+    models = {char_id: get_char_model(char_id) for ids in candidates for char_id in ids}
+
+    def distance(team: Tuple[int, ...]) -> Tuple[bool, int, int, Tuple[int, ...]]:
+        ids = sorted(map(_main_id, team))
+        total = gap = 0
+        for a, b in combinations(team, 2):
+            model_a, model_b = models[a], models[b]
+            same_attr = bool(model_a and model_b and model_a.attributeId == model_b.attributeId)
+            total += (not same_attr) + 2 * (tuple(sorted((_main_id(a), _main_id(b)))) not in partners)
+            gap += abs(a % 100 - b % 100)
+        return frozenset(ids) not in teams, total, gap, team
+
+    picks = list(product(*candidates))
+    return list(min([team for team in picks if len(set(team)) == len(team)] or picks, key=distance))
 
 
 def _token_candidates(token: str) -> List[int]:
@@ -95,17 +115,7 @@ def _resolve_tokens(tokens: List[str]) -> Tuple[List[int], Optional[str]]:
             return [], _NOT_FOUND_HINT
         candidates.append(matched)
 
-    resolved: List[Optional[int]] = [m[0] if len(m) == 1 else None for m in candidates]
-    ref_id = next((char_id for char_id in resolved if char_id is not None), None)
-    if ref_id is None:
-        ref_id = candidates[0][0]
-        resolved[0] = ref_id
-
-    for index, matched in enumerate(candidates):
-        if resolved[index] is None:
-            resolved[index] = _pick_by_reference(matched, ref_id)
-
-    return [char_id for char_id in resolved if char_id is not None], None
+    return _pick_team(candidates), None
 
 
 def split_team_and_page(text: Optional[str]) -> Tuple[str, Optional[str]]:
@@ -208,7 +218,7 @@ def _find_board(
         first, second = candidates[:i] + candidates[i + 1 :]
         for main in sorted(ids):
             for index, mates in enumerate(boards.get(main, [])):
-                a, b = (int(SPECIAL_CHAR_RANK_MAP.get(str(mate), mate)) for mate in mates)
+                a, b = map(_main_id, mates)
                 if a in first and b in second:
                     order = list(mates)
                 elif b in first and a in second:
@@ -235,7 +245,7 @@ def match_team(text: str, boards: Dict[int, List[Tuple[int, ...]]]) -> Optional[
 
     miss = None
     for names, conds, spelled in _members(runs):
-        candidates = [{int(SPECIAL_CHAR_RANK_MAP.get(str(i), i)) for i in _token_candidates(name)} for name in names]
+        candidates = [{_main_id(i) for i in _token_candidates(name)} for name in names]
         if not all(candidates):
             continue
         hit = _find_board(candidates, boards)
@@ -246,7 +256,7 @@ def match_team(text: str, boards: Dict[int, List[Tuple[int, ...]]]) -> Optional[
                 limits[main] = parse_rank_cond(tail)
             return main, index, {char_id: cond for char_id, cond in limits.items() if cond.active}
         if spelled and miss is None:
-            miss = next((main for ids in candidates for main in sorted(ids) if main in boards), 0), -1, {}
+            miss = next((i for i in _pick_team([sorted(ids) for ids in candidates]) if i in boards), 0), -1, {}
     return miss
 
 
@@ -258,6 +268,8 @@ def parse_matrix_team(text: str) -> Tuple[List[int], List[Optional[int]], Option
 
     split = _split_runs(text)
     if not split or split[1] or len(split[0]) > TEAM_SIZE:
+        return [], [], _FORMAT_HINT
+    if len(split[0]) == 1 and _token_candidates(split[0][0].text):
         return [], [], _FORMAT_HINT
     member = next((m for m in _members(split[0]) if m[2]), None)
     if not member:

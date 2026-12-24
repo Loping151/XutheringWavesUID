@@ -806,20 +806,9 @@ async def get_event_avatar(
     if is_valid_at_param:
         is_valid_at_param = is_valid_at(ev)
 
-    if ev.bot_id == "onebot" and ev.at and is_valid_at_param:
-        try:
-            img = await get_qq_avatar(ev.at, size=size)
-        except Exception:
-            img = None
+    target_id = ev.at if is_valid_at_param else ev.user_id
 
-    if img is None and ev.bot_id == "qqgroup" and ev.at and is_valid_at_param:
-        try:
-            url = f"https://q.qlogo.cn/qqapp/{ev.bot_self_id}/{ev.at}/100"
-            img = await get_qq_avatar(avatar_url=url, size=size)
-        except Exception:
-            img = None
-
-    if img is None and not is_valid_at_param and "avatar" in ev.sender and ev.sender["avatar"]:
+    if not is_valid_at_param and "avatar" in ev.sender and ev.sender["avatar"]:
         avatar_url: str = ev.sender["avatar"]
         if avatar_url.startswith(("http", "https")):
             try:
@@ -829,9 +818,16 @@ async def get_event_avatar(
             except Exception:
                 img = None
 
-    if img is None and ev.bot_id == "onebot" and not ev.sender:
+    if img is None and ev.bot_id == "onebot":
         try:
-            img = await get_qq_avatar(ev.user_id, size=size)
+            img = await get_qq_avatar(target_id, size=size)
+        except Exception:
+            img = None
+
+    if img is None and ev.bot_id == "qqgroup":
+        try:
+            url = f"https://q.qlogo.cn/qqapp/{ev.bot_self_id}/{target_id}/100"
+            img = await get_qq_avatar(avatar_url=url, size=size)
         except Exception:
             img = None
 

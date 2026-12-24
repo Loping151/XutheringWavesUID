@@ -1159,6 +1159,7 @@ class Weapon_21030026(WeaponAbstract):
     id = 21030026
     type = 3
     name = "林间的咏叹调"
+    team_hooks = ("env_aero_erosion",)
 
     def env_aero_erosion(self, attr: DamageAttribute, isGroup: bool = False):
         """风蚀效应"""
@@ -1166,10 +1167,11 @@ class Weapon_21030026(WeaponAbstract):
             return
 
         # 为目标添加【风蚀效应】后，自身气动伤害加成提升24%。
-        dmg = f"{self.param(1)}"
-        title = self.get_title()
-        msg = f"为目标添加【风蚀效应】后，自身气动伤害加成提升{dmg}"
-        attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
+        if not self.from_mate:
+            dmg = f"{self.param(1)}"
+            title = self.get_title()
+            msg = f"为目标添加【风蚀效应】后，自身气动伤害加成提升{dmg}"
+            attr.add_dmg_bonus(calc_percent_expression(dmg), title, msg)
 
         # 攻击命中带有【风蚀效应】的敌人时，降低对方10%的气动抗性
         dmg = f"{self.param(3)}"

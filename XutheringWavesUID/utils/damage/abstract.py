@@ -5,11 +5,30 @@ from typing import TYPE_CHECKING, Dict, List, Tuple, Union, Optional
 from gsuid_core.logger import logger
 
 from .damage import DamageAttribute
+from .utils import (
+    SONATA_THORNS,
+    SONATA_MOONLIT,
+    SONATA_MOTTLED,
+    SONATA_MIDNIGHT,
+    SONATA_SNOWFALL,
+    SONATA_REFLECTION,
+)
 from ..resource.constant import NAME_ALIAS, SPECIAL_CHAR_INT
 from ..ascension.weapon import WavesWeaponResult, get_weapon_detail
 
 if TYPE_CHECKING:
     from .team import Teammate
+
+# 只给下一位登场角色的套装与主位声骸
+NEXT_ROLE_SONATAS = (
+    SONATA_MOONLIT,
+    SONATA_SNOWFALL,
+    SONATA_MOTTLED,
+    SONATA_REFLECTION,
+    SONATA_MIDNIGHT,
+    SONATA_THORNS,
+)
+NEXT_ROLE_ECHOS = (6000052, 6000195, 6000198, 6000200, 6000224, 6000244)
 
 # 跨命名空间共享: 锚定到 sys.modules 防止 abstract.py 在新命名空间重 exec 时
 # 五个 Register 子类拿到全新空 dict。
@@ -315,6 +334,8 @@ class CharAbstract(object):
     # 固定配置(没有真实数据)假定的套装与主位声骸; 随环境变化的覆盖 default_gear
     default_sonata = ""
     default_echo = 0
+    # 延奏是否接给当前角色 (attr.outro_from 指定的队友, 没指定都算); 不是则只给下一位登场角色的效果都不算
+    outro = True
     mate: Optional["Teammate"] = None
 
     def do_buff(
@@ -339,6 +360,8 @@ class CharAbstract(object):
         self.mate = next((mates[i] for i in SPECIAL_CHAR_INT.get(self.id, [self.id]) if i in mates), None)
         if self.mate:
             chain, resonLevel = self.mate.chain, self.mate.reson
+        outro_from = getattr(attr, "outro_from", None)
+        self.outro = outro_from is None or outro_from in SPECIAL_CHAR_INT.get(self.id, [self.id])
         attr.add_teammate(self.id)
         self._weapon_driven = False
         self._do_buff(attr, chain, resonLevel, isGroup)
@@ -354,17 +377,25 @@ class CharAbstract(object):
     def _do_gear(self, attr: DamageAttribute):
         sonata, echo_id = (self.mate.sonata, self.mate.echo_id) if self.mate else self.default_gear(attr)
         name = NAME_ALIAS.get(self.name, self.name)
-        if sonata:
+        # 已生效的同名套装/声骸不叠加
+        applied = attr.__dict__.setdefault("team_gear", set())
+        if sonata and sonata not in applied and (self.outro or sonata not in NEXT_ROLE_SONATAS):
             try:
                 from ..map.waves_build.damage import team_sonata
             except ImportError:
                 pass
             else:
                 er = self.mate.stats.get("energy_regen", 0) if self.mate else self.default_stats.get("energy_regen", 0)
+                count = len(attr.effect)
                 team_sonata(attr, sonata, f"{name}-合鸣效果-{sonata}", er, self.id)
+                if len(attr.effect) > count:
+                    applied.add(sonata)
+        if echo_id in applied or (echo_id in NEXT_ROLE_ECHOS and not self.outro):
+            return
         echo_clz = WavesEchoRegister.find_class(echo_id) if echo_id else None
         if echo_clz:
             echo_clz().team(attr, f"{name}-声骸技能-{echo_clz.name}")
+            applied.add(echo_id)
 
     def stat(self, key: str) -> float:
         """队友面板数值: 真实数据优先, 否则 default_stats"""
@@ -377,7 +408,8 @@ class CharAbstract(object):
         if weapon_clz:
             w = weapon_clz(self.mate.weapon_id, 90, 6, resonLevel)
             w.from_mate = True
-            w.do_team(attr, self.team_triggers, isGroup)
+            triggers = self.team_triggers if self.outro else tuple(t for t in self.team_triggers if t != "cast_extension")
+            w.do_team(attr, triggers, isGroup)
 
     def drive_weapon(
         self,

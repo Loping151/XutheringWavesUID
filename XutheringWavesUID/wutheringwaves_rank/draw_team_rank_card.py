@@ -1,6 +1,6 @@
 import time
 import asyncio
-from typing import Dict, List, Tuple, Union, Optional
+from typing import Dict, Union, Optional
 
 import httpx
 from PIL import Image, ImageDraw
@@ -81,11 +81,6 @@ async def get_team_rank(item: TeamRankItem) -> Optional[TeamRankResponse]:
                 logger.warning(f"[鸣潮·队伍排行] 获取远端排行失败: {res.status_code} - {res.text}")
         except Exception as e:
             logger.exception(f"[鸣潮·队伍排行] 获取远端排行失败: {e}")
-
-
-def team_boards() -> Dict[int, List[Tuple[int, ...]]]:
-    """{主C id: [队友id, ...]}, 顺序即队伍序号"""
-    return {int(char_id): [t["mates"] for t in teams] for char_id, teams in TeamDetailRegister._id_cls_map.items()}
 
 
 def team_names(char_id: str) -> str:

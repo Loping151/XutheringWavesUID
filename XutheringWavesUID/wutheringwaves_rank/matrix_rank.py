@@ -876,7 +876,7 @@ async def draw_matrix_rank_list(
     card_img.paste(char_mask_temp, (0, 0), char_mask_temp)
 
     # 获取头像
-    tasks = [get_avatar(rank.user_id, getattr(rank, "sender_avatar", "")) for rank in rankInfoList_display]
+    tasks = [get_avatar(rank.user_id, getattr(rank, "sender_avatar", ""), ev=ev) for rank in rankInfoList_display]
     results = await asyncio.gather(*tasks)
 
     # 绘制排行条目

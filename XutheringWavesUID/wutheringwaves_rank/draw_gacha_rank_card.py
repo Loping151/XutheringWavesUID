@@ -201,7 +201,7 @@ async def draw_gacha_rank_card(bot, ev: Event) -> Union[str, bytes]:
 
     # 获取头像
     tasks = [
-        get_avatar(rank_info.user_id, getattr(rank_info, "sender_avatar", ""))
+        get_avatar(rank_info.user_id, getattr(rank_info, "sender_avatar", ""), ev=ev)
         for _, rank_info in rankInfoList_display
     ]
     results = await asyncio.gather(*tasks)

@@ -12,7 +12,7 @@ from .draw_rank_list_card import draw_rank_list
 from ..utils.resource.constant import SPECIAL_CHAR
 from ..utils.custom_weight import find_cw, prepare_plan, using
 from ..wutheringwaves_config import PREFIX, WutheringWavesConfig
-from .draw_team_rank_card import draw_team_rank_card, team_boards, team_names
+from .draw_team_rank_card import draw_team_rank_card, team_names
 from .draw_total_rank_card import draw_total_rank
 from .draw_phantom_rank_card import draw_phantom_rank_img
 from .draw_phantom_total_rank_card import draw_phantom_total_rank
@@ -24,7 +24,7 @@ from ..utils.name_resolve import resolve_char
 from ..utils.name_convert import char_id_to_char_name, char_name_to_char_id
 from ..utils.damage.modal import get_modal_key_by_name
 from ..utils.rank_cond import COND_PATTERN, RankCond, parse_rank_cond, signature_hint, split_char_cond
-from ..utils.team_query import TEAM_SEP, match_team
+from ..utils.team_query import TEAM_SEP, match_team, team_boards
 from ..utils.util import use_longest_keyword
 
 sv_waves_phantom_rank = SV("ww声骸排行", priority=2)

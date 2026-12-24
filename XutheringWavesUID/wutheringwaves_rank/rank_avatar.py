@@ -1,4 +1,4 @@
-"""rank 模块共用的头像逻辑（fallback：sender_avatar → DB → QQ → 角色头像）"""
+"""rank 模块共用的头像逻辑（fallback：sender_avatar → DB → 官机/QQ → 角色头像）"""
 import io
 from pathlib import Path
 from typing import Optional
@@ -7,6 +7,7 @@ import httpx
 from PIL import Image
 
 from gsuid_core.logger import logger
+from gsuid_core.models import Event
 
 from ..utils.cache import TimedCache
 from ..utils.database.models import WavesUser
@@ -60,8 +61,9 @@ async def get_avatar(
     qid: Optional[str],
     sender_avatar: Optional[str] = None,
     char_id: Optional[int] = None,
+    ev: Optional[Event] = None,
 ) -> Image.Image:
-    """fallback：sender_avatar → DB avatar_url → QQ → 角色头像。
+    """fallback：sender_avatar → DB avatar_url → 官机(群排行传 ev)/QQ → 角色头像。
 
     DB 优先于 QQ：qlogo 对未注册号也返回占位图（非 None），放后面会盖过真实头像。
     """
@@ -72,6 +74,9 @@ async def get_avatar(
 
     if pic is None:
         pic = await _fetch_db_avatar_image(qid)
+
+    if pic is None and qid and ev and ev.bot_id == "qqgroup":
+        pic = await _fetch_sender_avatar_image(f"https://q.qlogo.cn/qqapp/{ev.bot_self_id}/{qid}/100")
 
     if pic is None and qid and qid.isdigit():
         if WutheringWavesConfig.get_config("QQPicCache").data:

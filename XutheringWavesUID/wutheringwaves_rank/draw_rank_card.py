@@ -392,7 +392,7 @@ async def draw_rank_img(
     total_damage = 0
 
     tasks = [
-        get_avatar(rank.qid, getattr(rank, "sender_avatar", ""), char_id=rank.roleDetail.role.roleId)
+        get_avatar(rank.qid, getattr(rank, "sender_avatar", ""), char_id=rank.roleDetail.role.roleId, ev=ev)
         for rank in rankInfoList
     ]
     results = await asyncio.gather(*tasks)
