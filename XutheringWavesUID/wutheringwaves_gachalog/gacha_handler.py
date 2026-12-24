@@ -142,7 +142,11 @@ async def fetch_mcgf_data(uid: str):
             async with session.get(url, params=params, headers=headers, timeout=30) as response:
                 if response.status == 200:
                     data = await response.json()
-                    if data.get("data", {}).get("uid"):
+                    info = data.get("data")
+                    if data.get("code") == 0 and not info:
+                        logger.info(f"[鸣潮·抽卡处理] 工坊没有该特征码的数据 UID: {uid}")
+                        return {}
+                    if info and info.get("uid"):
                         logger.success(f"[鸣潮·抽卡处理] 获取工坊数据成功 UID: {uid}")
                         return data
                     else:

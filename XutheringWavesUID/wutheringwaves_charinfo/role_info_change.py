@@ -22,7 +22,7 @@ from ..utils.name_convert import (
 )
 from ..utils.ascension.char import get_char_model, ensure_data_loaded
 from ..utils.api.model_other import ENEMY_DEF_LEVELS, ENEMY_DEF_NAMES, EnemyDetailData
-from ..utils.char_info_utils import get_all_role_detail_info_list, parse_skill_levels
+from ..utils.char_info_utils import UID_END, UID_PRE, get_all_role_detail_info_list, parse_skill_levels
 from ..utils.ascension.sonata import WavesSonataResult, get_sonata_detail
 from ..utils.ascension.weapon import WavesWeaponResult, get_weapon_detail
 from ..utils.calc import resolve_node_state
@@ -211,7 +211,7 @@ _RESON_RE = re.compile(
 )
 _LEVEL_RE = re.compile(r"(?:等级|[lL][vV]\.?)\s*(\d{1,3})|(\d{1,3})\s*(?:级|等级)|(满级)")
 _SKILL_RE = re.compile(r"(?:技能等级|技能|天赋)\s*(满级|满|(?:\d{1,2}\s+){1,4}\d{1,2}|\d{1,20})\s*级?")
-_UID_RE = re.compile(r"(?<!\d)\d{9}(?!\d)")
+_UID_RE = re.compile(rf"{UID_PRE}(?<!\d)(\d{{9}})(?!\d){UID_END}")
 _POS_RE = re.compile(r"([1-5])\s*到\s*([1-5])")
 _SIG_RE = re.compile(r"([^\s专]*)专武")
 
@@ -594,8 +594,8 @@ class ChangeParser:
         info = PhantomInfo()
         uid = _UID_RE.search(text)
         if uid:
-            info.uid = uid.group(0)
-            text = text.replace(info.uid, " ")
+            info.uid = uid.group(1)
+            text = text.replace(uid.group(0), " ")
         pairs = _POS_RE.findall(text)
         info.positions = [p for p, _ in pairs]
         info.toPositions = [t for _, t in pairs]

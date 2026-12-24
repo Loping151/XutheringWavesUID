@@ -16,6 +16,7 @@ from .draw_challenge_card import draw_challenge_img
 from ..utils.database.models import WavesBind
 from .draw_abyss_card import draw_abyss_img
 from ..utils.util import use_longest_keyword, with_refresh_alias
+from ..utils.char_info_utils import UID_END, UID_PRE
 
 sv_waves_abyss = SV("waves查询深渊")
 sv_waves_challenge = SV("waves查询全息")
@@ -106,10 +107,10 @@ def _kw_alt(keywords: tuple[str, ...]) -> str:
 
 
 def _peek_patterns(keywords: tuple[str, ...], tail_uid: bool = True) -> tuple[str, ...]:
-    head = rf"^(?P<uid>\d{{9}})\s*(?P<kw>{_kw_alt(keywords)})$"
+    head = rf"^{UID_PRE}(?P<uid>\d{{9}}){UID_END}\s*(?P<kw>{_kw_alt(keywords)})$"
     if not tail_uid:
         return (head,)
-    return (head, rf"^(?P<kw>{_kw_alt(keywords)})\s*(?P<uid>\d{{9}})$")
+    return (head, rf"^(?P<kw>{_kw_alt(keywords)})\s*{UID_PRE}(?P<uid>\d{{9}}){UID_END}$")
 
 
 async def _send_peek(
@@ -241,7 +242,7 @@ Args:
 )
 async def send_waves_slash_info(bot: Bot, ev: Event):
     use_longest_keyword(ev, _SEND_WAVES_SLASH_INFO_KEYWORDS)
-    peek = re.fullmatch(r"\s*(\d{9})\s*", ev.text)
+    peek = re.fullmatch(rf"\s*{UID_PRE}(\d{{9}}){UID_END}\s*", ev.text)
     if peek:
         ev.text = ""
         return await _send_peek(bot, ev, peek.group(1), draw_slash_img)

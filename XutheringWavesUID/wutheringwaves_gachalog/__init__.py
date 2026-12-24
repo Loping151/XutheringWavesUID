@@ -14,6 +14,7 @@ from gsuid_core.logger import logger
 from ..utils.single_flight import SingleFlightLock
 from ..utils.database.waves_gacha_cloud import WavesGachaCloud
 from ..utils.util import hide_uid, refresh_aliases, get_hide_uid_pref
+from ..utils.char_info_utils import UID_END, UID_PRE
 from .merge_utils import GachaMergeError
 from .gacha_handler import (
     fetch_mcgf_data,
@@ -59,7 +60,8 @@ ERROR_MSG_IMPORT_TYPE = (
     f"{PREFIX}导入小黑盒抽卡记录+小黑盒ID\n"
     "请将【+uid】替换为对应的9位数字UID，或将【+小黑盒ID】替换为对应的小黑盒ID"
 )
-IMPORT_UID_RE = re.compile(r"^\s*\+?\s*(\d{9})\s*$")
+IMPORT_UID_RE = re.compile(rf"^\s*\+?\s*{UID_PRE}(\d{{9}}){UID_END}\s*$")
+HEYBOX_ID_RE = re.compile(r"^\+?\s*(?:[iI][dD][\s:：+(（]*)?(\d+)[)）]?$")
 GACHA_LINK_HINT_RE = re.compile(r"record_?[Ii]d[=:]([a-zA-Z0-9]{32})")
 
 
@@ -170,8 +172,10 @@ def _skipped_pool_tip(skipped_pools: list[str]) -> str:
 async def _merge_mcgf_gacha(bot: Bot, ev: Event, uid: str, target_uid: str):
     try:
         latest_data = await fetch_mcgf_data(target_uid)
+        if latest_data is None:
+            return await bot.send("获取工坊数据失败")
         if not latest_data:
-            return await bot.send("获取工坊数据失败或数据为空")
+            return await bot.send("工坊没有该特征码的抽卡记录")
 
         export_res = await export_gachalogs(uid)
         original_data = {"info": {}, "list": []}
@@ -316,7 +320,7 @@ async def get_gacha_log_by_xhh(bot: Bot, ev: Event):
 
     await WavesBind.insert_waves_uid(ev.user_id, ev.bot_id, uid, ev.group_id, lenth_limit=9)
 
-    heybox_id = ev.text.strip()
+    heybox_id = HEYBOX_ID_RE.sub(r"\1", ev.text.strip())
     if not heybox_id:
         return await bot.send(
             f"请带上小黑盒ID，例如：{PREFIX}导入小黑盒抽卡记录12345678"
@@ -530,8 +534,8 @@ async def send_export_gacha_info(bot: Bot, ev: Event):
 
 @sv_delete_gacha_log.on_command("删除抽卡记录", block=True)
 async def delete_gacha_history(bot: Bot, ev: Event):
-    uid = ev.text.strip()
-    if not uid.isdigit() or len(uid) != 9:
+    uid = _parse_import_uid(ev.text)
+    if not uid:
         return await bot.send(f"请附带特征码，例如【{PREFIX}删除抽卡记录123456789】")
 
     is_self, ck = await waves_api.get_ck_result(uid, ev.user_id, ev.bot_id)

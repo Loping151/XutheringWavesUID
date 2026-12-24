@@ -14,7 +14,7 @@ from gsuid_core.utils.image.convert import convert_img
 
 from ..utils.hint import error_reply
 from ..utils.char_state import pop_pending_advice
-from ..utils.char_info_utils import PATTERN, ECHO_WORD, PANEL_WORD, get_char_detail_for_id
+from ..utils.char_info_utils import PATTERN, UID_END, UID_PRE, ECHO_WORD, PANEL_WORD, get_char_detail_for_id
 from ..utils.api.model import RoleDetailData
 from ..utils.database.models import WavesBind
 from ..utils.error_reply import WAVES_CODE_103
@@ -641,9 +641,9 @@ async def _send_card_info(bot: Bot, ev: Event, _ru):
 
 @waves_new_get_one_char_info.on_regex(
     (
-        rf"^(?P<lead_space>\s+)?(?P<is_refresh>{_RF}|[sg]x(?=[a-z]+mb$))\s*(?P<char>{PATTERN})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB})(?:\s*(?P<cw1>{_CW}))?\s*$",
-        rf"^(?P<lead_space>\s+)?(?P<char>{PATTERN})\s*(?:(?P<cw2>{_CW})\s*)?(?P<is_refresh>{_RF})\s*(?P<query_type>{_MB})(?:\s*(?P<cw1>{_CW}))?\s*$",
-        rf"^(?P<lead_space>\s+)?(?P<char>{PATTERN})\s*(?:(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB})\s*(?P<is_refresh>{_RF})(?:\s*(?P<cw1>{_CW}))?\s*$",
+        rf"^(?P<lead_space>\s+)?(?P<is_refresh>{_RF}|[sg]x(?=[a-z]+mb$))\s*(?P<char>{UID_PRE}\d{{9}}{UID_END}|{PATTERN})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB})(?:\s*(?P<cw1>{_CW}))?\s*$",
+        rf"^(?P<lead_space>\s+)?(?P<char>{UID_PRE}\d{{9}}{UID_END}|{PATTERN})\s*(?:(?P<cw2>{_CW})\s*)?(?P<is_refresh>{_RF})\s*(?P<query_type>{_MB})(?:\s*(?P<cw1>{_CW}))?\s*$",
+        rf"^(?P<lead_space>\s+)?(?P<char>{UID_PRE}\d{{9}}{UID_END}|{PATTERN})\s*(?:(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB})\s*(?P<is_refresh>{_RF})(?:\s*(?P<cw1>{_CW}))?\s*$",
     ),
     block=True,
 )
@@ -651,8 +651,9 @@ async def send_one_char_detail_msg(bot: Bot, ev: Event):
     char = _RF_RE.sub("", ev.regex_dict.get("char") or "") or ev.regex_dict.get("waves_id") or ""
     if not char or char in ("角色", "鸣潮", "全部", "所有", "所有角色"):
         return await _refresh_all(bot, ev)
-    if char.isdigit():
-        return await _refresh_all(bot, ev, char)
+    refresh_uid = re.fullmatch(rf"{UID_PRE}(\d+){UID_END}", char)
+    if refresh_uid:
+        return await _refresh_all(bot, ev, refresh_uid.group(1))
     ev.regex_dict["char"] = char
     plan = await _weight_plan(bot, ev, char, _cw_from(ev))
     if plan is None:
@@ -827,7 +828,7 @@ async def _send_char_detail(bot: Bot, ev: Event, char: str):
 
 
 @waves_char_fallback.on_regex(
-    rf"^(?P<waves_id>\d{{9}})?(?P<char>{PATTERN})(?P<query_type>练度|{ECHO_WORD})$",
+    rf"^(?:{UID_PRE}(?P<waves_id>\d{{9}}){UID_END})?(?P<char>{PATTERN})(?P<query_type>练度|{ECHO_WORD})$",
     block=False,
 )
 async def send_char_detail_msg2_typo(bot: Bot, ev: Event):
@@ -860,7 +861,7 @@ def _bare_char_pattern() -> str:
     return "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
 
 
-@waves_char_fallback.on_regex(rf"^(?P<waves_id>\d{{9}})?(?P<char>{_bare_char_pattern()})$", block=False)
+@waves_char_fallback.on_regex(rf"^(?:{UID_PRE}(?P<waves_id>\d{{9}}){UID_END})?(?P<char>{_bare_char_pattern()})$", block=False)
 async def send_char_detail_bare_name(bot: Bot, ev: Event):
     plan = await _weight_plan(bot, ev, ev.regex_dict.get("char") or "")
     if plan is None:
@@ -906,7 +907,7 @@ async def _send_char_detail_typo(bot: Bot, ev: Event):
 
 
 @waves_new_char_detail.on_regex(
-    rf"^(?P<lead_space>\s+)?(?:(?P<cw1>{_CW})\s*)?(?:(?P<waves_id>\d{{9}})\s*)?(?P<char>{_CHAR})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB}|limit|(?:{ECHO_WORD})(?=替?换)|伤害(?P<damage>(\d+)?))(?:\s*(?P<waves_id_tail>\d{{9}}))?(?:\s*(?P<cw3>{_CW}))?(?P<is_pk>pk|对比|PK|比|比较)?[\s,，]*(?P<change_list>{_CHANGE})\s*(?P<cw4>{_CW})?\s*$",
+    rf"^(?P<lead_space>\s+)?(?:(?P<cw1>{_CW})\s*)?(?:{UID_PRE}(?P<waves_id>\d{{9}}){UID_END}\s*)?(?P<char>{_CHAR})(?:\s*(?P<cw2>{_CW})\s*)?(?P<query_type>{_MB}|limit|(?:{ECHO_WORD})(?=替?换)|伤害(?P<damage>(\d+)?))(?:\s*{UID_PRE}(?P<waves_id_tail>\d{{9}}){UID_END})?(?:\s*(?P<cw3>{_CW}))?(?P<is_pk>pk|对比|PK|比|比较)?[\s,，]*(?P<change_list>{_CHANGE})\s*(?P<cw4>{_CW})?\s*$",
     block=True,
 )
 async def send_char_detail_msg2(bot: Bot, ev: Event):
@@ -1063,7 +1064,7 @@ _LOOSE_CHAR = rf"(?:(?!换|替换|更换|{ECHO_WORD}|{_LOOSE_QT}){PATTERN[: PATT
 
 
 @waves_char_fallback.on_regex(
-    rf"^(?!.*(?:评分|評分|查分|分析))(?P<waves_id>\d{{9}})?(?P<char>{_LOOSE_CHAR})"
+    rf"^(?!.*(?:评分|評分|查分|分析))(?:{UID_PRE}(?P<waves_id>\d{{9}}){UID_END})?(?P<char>{_LOOSE_CHAR})"
     rf"(?![^换\s]*?(?:{ECHO_WORD})替?换)(?!(?:{ECHO_WORD})?(?:{_LOOSE_QT}))"
     rf"\s*(?=.*?{_LOOSE_KW})(?P<change_list>{_CHANGE})$",
     block=False,
@@ -1087,7 +1088,7 @@ async def send_char_detail_loose_change(bot: Bot, ev: Event):
 
 
 @waves_new_char_detail.on_regex(
-    rf"^(?:(?P<cw1>{_CW})\s*)?(?P<waves_id>\d{{9}})?(?P<char>{PATTERN})(?:\s*(?P<cw2>{_CW})\s*)?(权重|qz)(?:\s*(?P<cw3>{_CW}))?\s*$",
+    rf"^(?:(?P<cw1>{_CW})\s*)?(?:{UID_PRE}(?P<waves_id>\d{{9}}){UID_END})?(?P<char>{PATTERN})(?:\s*(?P<cw2>{_CW})\s*)?(权重|qz)(?:\s*(?P<cw3>{_CW}))?\s*$",
     block=True,
 )
 async def send_char_detail_msg2_weight(bot: Bot, ev: Event):
@@ -1155,7 +1156,7 @@ async def _overall_plan(bot: Bot, ev: Event, char: str):
     return plan
 
 
-@waves_new_char_detail.on_regex(rf"^(?P<waves_id>\d{{9}})?(?P<char>{_CHAR})(优化建议|优化|提升建议|提升|yh)[\s,，]*(?P<change_list>{_CHANGE})$", block=True)
+@waves_new_char_detail.on_regex(rf"^(?:{UID_PRE}(?P<waves_id>\d{{9}}){UID_END})?(?P<char>{_CHAR})(优化建议|优化|提升建议|提升|yh)[\s,，]*(?P<change_list>{_CHANGE})$", block=True)
 async def send_char_optimize_msg(bot: Bot, ev: Event):
     waves_id = ev.regex_dict.get("waves_id")
     char = ev.regex_dict.get("char")

@@ -9,6 +9,9 @@ PATTERN = r"[\u4e00-\u9fa5a-zA-Z0-9\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0
 # 含常见错别字
 ECHO_WORD = "声骸|声骇|声孩|生骸|生孩"
 PANEL_WORD = "面板|面版|面扳|面包|🍞"
+# 兼容 uid123456789 / UID：123456789 / UID（123456789）
+UID_PRE = r"(?:[uU][iI][dD][\s:：+(（]*)?"
+UID_END = r"[)）]?"
 
 async def get_all_role_detail_info_list(
     uid: str,
