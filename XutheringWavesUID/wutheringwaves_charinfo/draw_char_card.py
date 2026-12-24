@@ -894,7 +894,7 @@ async def draw_char_detail_img(
         try:
             box = await get_all_roleid_detail_info(uid)
             if box:
-                damageDetail = [*damageDetail, *team_damage_detail(char_id, box)]
+                damageDetail = [*damageDetail, *team_damage_detail(char_id, box, hidden=False)]
         except Exception as e:
             logger.warning(f"[鸣潮·角色面板渲染] 持有队伍构建失败 {char_id}: {e!r}")
 

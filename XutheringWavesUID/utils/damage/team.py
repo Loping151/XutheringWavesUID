@@ -80,14 +80,19 @@ def _run_team(func, mates: Dict[int, Teammate], attr, role: RoleDetailData):
     return func(attr, role)
 
 
-def team_damage_detail(char_id, box: Dict[str, Any], built: Optional[Dict[int, Optional[Teammate]]] = None) -> List[dict]:
+def team_damage_detail(
+    char_id, box: Dict[str, Any], built: Optional[Dict[int, Optional[Teammate]]] = None, hidden: bool = True
+) -> List[dict]:
     """主C team_detail 里队友都在 box 中且装了声骸的队伍, 条目同 damage_detail 格式, 队友按真实数据结算
 
     built: 同一个 box 内跨主C 复用已算好的队友
+    hidden: 是否带上只用于队伍排行、不在面板显示的队伍
     """
     entries = []
     built = {} if built is None else built
     for team in TeamDetailRegister.find_class(str(char_id)) or []:
+        if team.get("hidden") and not hidden:
+            continue
         mates = {}
         for mate_id in team["mates"]:
             if not any(WavesCharRegister.find_class(i) for i in SPECIAL_CHAR_INT.get(mate_id, [mate_id])):
