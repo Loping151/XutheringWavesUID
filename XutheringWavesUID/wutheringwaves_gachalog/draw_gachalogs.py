@@ -172,12 +172,12 @@ async def draw_card_help():
             "",
             "国服域名：[gmserver-api.aki-game2.com]",
             "国际服域名：[gmserver-api.aki-game2.net]",
-            sep,
         ]
     )
 
     wechat = "\n".join(
         [
+            sep,
             "微信小程序编辑抽卡记录：",
             "搜索微信小程序：【XWUID】",
             "从机器人导入抽卡记录后，在小程序中使用文件导入抽卡记录，完成编辑后导出文件，并重新导入到机器人中",
