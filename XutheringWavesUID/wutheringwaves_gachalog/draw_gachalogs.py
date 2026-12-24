@@ -185,7 +185,7 @@ async def draw_card_help():
     )
 
     msg = [text, yun, pc, mobile, wechat]
-    return msg
+    return [f"{item}\n\n" for item in msg[:-1]] + [msg[-1]]
 
 
 def _compute_pool_stats(gachalogs: Dict) -> Dict:
