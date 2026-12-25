@@ -9,35 +9,31 @@ from PIL import Image
 from gsuid_core.logger import logger
 from gsuid_core.models import Event
 
-from ..utils.cache import TimedCache
 from ..utils.database.models import WavesUser
-from ..utils.image import get_qq_avatar, get_square_avatar, is_qq_default_avatar, paste_masked_avatar
+from ..utils.image import avatar_cache, get_qq_avatar, get_square_avatar, is_qq_default_avatar, paste_masked_avatar
 from ..utils.resource.constant import randomize_special_char_id
-from ..wutheringwaves_config import WutheringWavesConfig
 
 TEXT_PATH = Path(__file__).parent / "texture2d"
 
 avatar_mask = Image.open(TEXT_PATH / "avatar_mask.png")
 default_avatar_char_id = "1503"
-pic_cache = TimedCache(600, 200)
 
 
 async def _fetch_sender_avatar_image(url: str) -> Optional[Image.Image]:
     if not url or not url.startswith(("http://", "https://")):
         return None
-    cache_key = f"sender:{url}"
-    if WutheringWavesConfig.get_config("QQPicCache").data:
-        cached = pic_cache.get(cache_key)
-        if cached:
-            return cached
     try:
-        async with httpx.AsyncClient(timeout=6, follow_redirects=False) as client:
-            r = await client.get(url, headers={"Referer": ""})
-            if r.status_code != 200 or not r.content or is_qq_default_avatar(r.content):
+        content = avatar_cache.get(url)
+        if content is None:
+            async with httpx.AsyncClient(timeout=6, follow_redirects=False) as client:
+                r = await client.get(url, headers={"Referer": ""})
+            if r.status_code != 200 or not r.content:
                 return None
-            img = Image.open(io.BytesIO(r.content)).convert("RGBA")
-        pic_cache.set(cache_key, img)
-        return img
+            content = r.content
+            avatar_cache.set(url, content)
+        if is_qq_default_avatar(content):
+            return None
+        return Image.open(io.BytesIO(content)).convert("RGBA")
     except Exception as e:
         logger.debug(f"[鸣潮·排行头像] sender_avatar 抓取失败 url={url}: {e}")
         return None
@@ -79,16 +75,10 @@ async def get_avatar(
         pic = await _fetch_sender_avatar_image(f"https://q.qlogo.cn/qqapp/{ev.bot_self_id}/{qid}/100")
 
     if pic is None and qid and qid.isdigit():
-        if WutheringWavesConfig.get_config("QQPicCache").data:
-            pic = pic_cache.get(qid)
-        if pic is None:
-            try:
-                pic = await get_qq_avatar(qid, size=100)
-            except Exception as e:
-                logger.debug(f"[鸣潮·排行头像] QQ 头像获取失败 qid={qid}: {e}")
-                pic = None
-            if pic:
-                pic_cache.set(qid, pic)
+        try:
+            pic = await get_qq_avatar(qid, size=100)
+        except Exception as e:
+            logger.debug(f"[鸣潮·排行头像] QQ 头像获取失败 qid={qid}: {e}")
 
     if pic is not None:
         img = Image.new("RGBA", (180, 180))

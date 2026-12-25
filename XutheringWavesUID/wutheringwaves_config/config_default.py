@@ -58,11 +58,6 @@ CONFIG_DEFAULT: Dict[str, GSC] = {
         "是否所有查询使用自己的登录，打开则仅绑定无法查询",
         False,
     ),
-    "QQPicCache": GsBoolConfig(
-        "排行榜qq头像缓存开关",
-        "排行榜qq头像缓存开关，占内存",
-        False,
-    ),
     "RankUseToken": GsBoolConfig(
         "是否登录才能进群排行",
         "是否登录才能进群排行，全局默认开关，群管理可设置覆盖",
