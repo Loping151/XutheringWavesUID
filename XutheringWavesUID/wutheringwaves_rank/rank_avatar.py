@@ -10,7 +10,14 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Event
 
 from ..utils.database.models import WavesUser
-from ..utils.image import avatar_cache, get_qq_avatar, get_square_avatar, is_qq_default_avatar, paste_masked_avatar
+from ..utils.image import (
+    avatar_cache,
+    cache_avatar,
+    get_qq_avatar,
+    get_square_avatar,
+    is_qq_default_avatar,
+    paste_masked_avatar,
+)
 from ..utils.resource.constant import randomize_special_char_id
 
 TEXT_PATH = Path(__file__).parent / "texture2d"
@@ -30,7 +37,7 @@ async def _fetch_sender_avatar_image(url: str) -> Optional[Image.Image]:
             if r.status_code != 200 or not r.content:
                 return None
             content = r.content
-            avatar_cache.set(url, content)
+            cache_avatar(url, content)
         if is_qq_default_avatar(content):
             return None
         return Image.open(io.BytesIO(content)).convert("RGBA")

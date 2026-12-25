@@ -781,14 +781,20 @@ def is_qq_default_avatar(content: bytes) -> bool:
     return hashlib.md5(content).hexdigest() in QQ_DEFAULT_AVATAR_MD5
 
 
-avatar_cache = TimedCache(600, 200)
+avatar_cache = TimedCache(600, 100)
+
+
+def cache_avatar(url: str, content: bytes) -> None:
+    while len(avatar_cache.cache) >= avatar_cache.maxsize:
+        avatar_cache.cache.popitem(last=False)
+    avatar_cache.set(url, content)
 
 
 async def _get_avatar_content(url: str) -> bytes:
     content = avatar_cache.get(url)
     if content is None:
         content = (await sget(url)).content
-        avatar_cache.set(url, content)
+        cache_avatar(url, content)
     return content
 
 
