@@ -91,15 +91,19 @@ async def draw_skin_img(uid: str, ck: str, ev: Event):
     user_pref = await get_hide_uid_pref(uid, ruser_id(ev), ev.bot_id)
 
     try:
+        skin_resp, account_resp, motor_resp = await asyncio.gather(
+            waves_api.get_skin_data(uid, ck),
+            waves_api.get_base_info(uid, ck),
+            waves_api.get_motor_data(uid, ck),
+            return_exceptions=True,
+        )
         # 服饰数据
-        skin_resp = await waves_api.get_skin_data(uid, ck)
         if not skin_resp.success:
             return skin_resp.throw_msg()
         skin_data = SkinData.model_validate(skin_resp.data)
 
         # 账户数据(仅用于头部, 不请求角色列表)
         account_info = None
-        account_resp = await waves_api.get_base_info(uid, ck)
         if account_resp.success and account_resp.data:
             account_info = AccountBaseInfo.model_validate(account_resp.data)
 
@@ -107,7 +111,6 @@ async def draw_skin_img(uid: str, ck: str, ev: Event):
 
         # 科考摩托(涂装/车架/外观定制), 失败不影响服饰图鉴
         try:
-            motor_resp = await waves_api.get_motor_data(uid, ck)
             if motor_resp.success:
                 blocks += build_motor_blocks(MotorData.model_validate(motor_resp.data))
         except Exception as e:

@@ -109,7 +109,7 @@ async def draw_total_rank(bot: Bot, ev: Event, pages: int) -> Union[str, bytes]:
     total_height = header_height + text_bar_height + item_spacing * char_list_len + footer_height
 
     # 创建带背景的画布 - 使用bg9
-    card_img = get_custom_waves_bg(width, total_height, "bg9")
+    card_img = await asyncio.to_thread(get_custom_waves_bg, width, total_height, "bg9")
 
     text_bar_img = Image.new("RGBA", (width, 130), color=(0, 0, 0, 0))
     text_bar_draw = ImageDraw.Draw(text_bar_img)

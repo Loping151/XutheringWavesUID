@@ -246,8 +246,8 @@ weight_list = [
     "共鸣解放伤害加成",
 ]
 
-damage_bar1 = Image.open(TEXT_PATH / "damage_bar1.png")
-damage_bar2 = Image.open(TEXT_PATH / "damage_bar2.png")
+damage_bar1 = Image.open(TEXT_PATH / "damage_bar1.png").convert("RGBA")
+damage_bar2 = Image.open(TEXT_PATH / "damage_bar2.png").convert("RGBA")
 
 def _builtin_phantom_score(calc, role_detail, phantom_score: float) -> float:
     """排名查询用内置权重下的声骸总分。"""
@@ -341,7 +341,6 @@ def parse_text_and_number(text):
         return text, None
 
 
-# TODO: PIL 卸到线程池 (await/PIL 深度交错)
 async def ph_card_draw(
     ph_sum_value,
     role_detail: RoleDetailData,
@@ -608,7 +607,6 @@ async def get_role_need(
     return avatar, role_detail
 
 
-# TODO: PIL 卸到线程池 (await/PIL 深度交错)
 async def draw_fixed_img(
     img,
     avatar,
@@ -670,9 +668,7 @@ async def draw_fixed_img(
             logger.debug(f"[鸣潮·角色面板渲染] 应用面板图绑定失败, 回退默认: {_e}")
     try:
         if preview_layers is None:
-            is_custom, role_pile, role_pile_path = await asyncio.to_thread(
-                get_role_pile_with_path, role_detail.role.roleId, True
-            )
+            is_custom, role_pile, role_pile_path = get_role_pile_with_path(role_detail.role.roleId, True)
         else:
             is_custom, role_pile_path = True, _force_pile_path.get()
     finally:
@@ -709,7 +705,7 @@ async def draw_fixed_img(
         preview_layers["foreground"] = char_fg
         preview_layers["position"] = (25, 170)
     else:
-        await _paste_role_pile(img, role_pile, is_custom, char_mask, char_fg)
+        _paste_role_pile(img, role_pile, is_custom, char_mask, char_fg)
 
     if is_custom and role_pile_path is not None:
         hash_id = compute_hash(role_pile_path.name)
@@ -728,7 +724,6 @@ async def draw_fixed_img(
         )
 
 
-@to_thread
 def _paste_role_pile(img, role_pile, is_custom, char_mask, char_fg):
     role_pile_image = Image.new("RGBA", (560, 1000))
     role_pile = resize_and_center_image(role_pile, is_custom=is_custom)
@@ -750,7 +745,6 @@ async def _rawdata_rover_canon(uid) -> Optional[str]:
     return None
 
 
-# TODO: PIL 卸到线程池 (await/PIL 深度交错)
 async def draw_char_detail_img(
     ev: Event,
     uid: str,
@@ -788,10 +782,8 @@ async def draw_char_detail_img(
         logger.info(f"[鸣潮·角色面板渲染] {char_name} 未接入总服务器, 跳过伤害绘制")
         damageDetail = None
     ph_sum_value = 250 + _PH_SHIFT
-    jineng_len = 180
     dd_len = 0
     isDraw = False if damageId and damageDetail else True
-    echo_list = 1400 if isDraw else 170
     if damageDetail and isDraw:
         dd_len = 60 + (len(damageDetail) + 1) * 60
 
@@ -883,9 +875,12 @@ async def draw_char_detail_img(
             role_detail = temp
 
     # 声骸
-    calc, phantom_temp, phantom_score = await ph_card_draw(
-        ph_sum_value, role_detail, isDraw, change_command, enemy_detail, is_limit_query, locale,
-        phantom_dirty=is_phantom_dirty(change_command),
+    calc, phantom_temp, phantom_score = await asyncio.to_thread(
+        asyncio.run,
+        ph_card_draw(
+            ph_sum_value, role_detail, isDraw, change_command, enemy_detail, is_limit_query, locale,
+            phantom_dirty=is_phantom_dirty(change_command),
+        ),
     )
     calc.role_card = calc.enhance_summation_card_value(calc.phantom_card)
 
@@ -1015,10 +1010,6 @@ async def draw_char_detail_img(
         except Exception as e:
             logger.warning(f"[鸣潮·角色状态] {char_name} 状态记录失败: {e}")
 
-    score_offset = 115 if score_report else 0
-    bar_shift = 25 if score_report else 0
-    jineng_len += score_offset + bar_shift
-
     if not is_limit_query:
         # 非极限查询时，获取评分排名
         rank_expected_damage = None
@@ -1044,8 +1035,29 @@ async def draw_char_detail_img(
         if oneRank and len(oneRank.data) > 0:
             dd_len += 60 * 2
 
+    img = await asyncio.to_thread(
+        asyncio.run,
+        _compose_detail_img(
+            avatar, account_info, role_detail, locale, uid, char_name, user_pref, preview_layers,
+            calc, phantom_temp, score_report, oneRank, damage_rows, damage_calc_img,
+            isDraw, is_limit_query, ph_sum_value, dd_len,
+        ),
+    )
+    return await convert_img(img) if need_convert_img else img
+
+
+async def _compose_detail_img(
+    avatar, account_info, role_detail, locale, uid, char_name, user_pref, preview_layers,
+    calc, phantom_temp, score_report, oneRank, damage_rows, damage_calc_img,
+    isDraw, is_limit_query, ph_sum_value, dd_len,
+) -> Image.Image:
+    echo_list = 1400 if isDraw else 170
+    score_offset = 115 if score_report else 0
+    bar_shift = 25 if score_report else 0
+    jineng_len = 180 + score_offset + bar_shift
+
     # 创建背景
-    img = await asyncio.to_thread(get_custom_waves_bg, 1200, 1250 + echo_list + ph_sum_value + jineng_len + dd_len, "bg3")
+    img = get_custom_waves_bg(1200, 1250 + echo_list + ph_sum_value + jineng_len + dd_len, "bg3")
     # 固定位置
     await draw_fixed_img(
         img,
@@ -1342,15 +1354,10 @@ async def draw_char_detail_img(
         draw_text_with_fallback(score_draw, (400, 1140 + bar_shift), f"{score_report.score:.2f}", "white", waves_font_40, "mm")
         draw_text_with_fallback(score_draw, (400, 1210 + bar_shift), t("综合评分", locale), GREY, waves_font_40, "mm")
 
-    img = add_footer(img)
-    if need_convert_img:
-        img = await convert_img(img)
-    return img
+    return add_footer(img)
 
 
-# TODO: PIL 卸到线程池 (await/PIL 深度交错)
 async def draw_char_score_img(ev: Event, uid: str, char: str, user_id: str, waves_id: Optional[str] = None, is_limit_query=False):
-    from ..utils.calc import WuWaCalc
     locale = await WavesLangSettings.get_lang(ev.user_id)
     user_pref = await get_hide_uid_pref(waves_id or uid, user_id, ev.bot_id)
     char, damageId = parse_text_and_number(char)
@@ -1404,6 +1411,18 @@ async def draw_char_score_img(ev: Event, uid: str, char: str, user_id: str, wave
     if isinstance(role_detail, str):
         return role_detail
 
+    img = await asyncio.to_thread(
+        asyncio.run,
+        _compose_score_img(avatar, account_info, role_detail, locale, uid, char_name, user_pref, is_limit_query),
+    )
+    return await convert_img(img)
+
+
+async def _compose_score_img(
+    avatar, account_info, role_detail, locale, uid, char_name, user_pref, is_limit_query,
+) -> Image.Image:
+    from ..utils.calc import WuWaCalc
+
     weight_modals = get_modal_options(int(role_detail.role.roleId))
     _plan = current_plan()
     if _plan and _plan.choice(role_detail.role.roleId, role_detail):
@@ -1413,7 +1432,7 @@ async def draw_char_score_img(ev: Event, uid: str, char: str, user_id: str, wave
     weight_block_h = 900 + _SPEC_H
 
     # 创建背景
-    img = await asyncio.to_thread(get_custom_waves_bg, 1200, weight_base_y + max(1, len(weight_modals)) * weight_block_h + 80, "bg3")
+    img = get_custom_waves_bg(1200, weight_base_y + max(1, len(weight_modals)) * weight_block_h + 80, "bg3")
     # 固定位置
     await draw_fixed_img(img, avatar, account_info, role_detail, locale, uid=uid, char_name=char_name, user_pref=user_pref)
 
@@ -1627,9 +1646,7 @@ async def draw_char_score_img(ev: Event, uid: str, char: str, user_id: str, wave
     img.paste(phantom_temp, (0, 1050), phantom_temp)
     img.paste(right_image_temp, (605, 225), right_image_temp)
 
-    img = add_footer(img)
-    img = await convert_img(img)
-    return img
+    return add_footer(img)
 
 
 # ─── 综合评分: 最优声骸卡 / 词条收益渲染 ──────────────────────────────
@@ -1913,14 +1930,6 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
     if not scoreDetail:
         return f"[鸣潮] {char_name} 暂无综合评分"
 
-    # ── 布局常量 (优化图: phantom_temp 顶部留 60px 给 "声骸培养目标参考" 标题条) ──
-    ph_sum_value = 60
-    jineng_len = 180
-    echo_list = 1400
-    score_offset = 115
-    bar_shift = 25
-    jineng_len += score_offset + bar_shift
-
     # ── 账户 / CK ────────────────────────────────────────────────────────
     if waves_id:
         uid = waves_id
@@ -1982,9 +1991,12 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
         return f"[鸣潮] {char_name} 声骸件数不足，暂无优化建议"
 
     # ── 声骸计算 (先跑 calc, 再用其数据渲染最优卡) ──
-    calc, _phantom_temp_unused, _phantom_score = await ph_card_draw(
-        ph_sum_value, role_detail, False, change_command, enemy_detail, False, locale,
-        phantom_dirty=is_phantom_dirty(change_command),
+    calc, _phantom_temp_unused, _phantom_score = await asyncio.to_thread(
+        asyncio.run,
+        ph_card_draw(
+            0, role_detail, False, change_command, enemy_detail, False, locale,
+            phantom_dirty=is_phantom_dirty(change_command),
+        ),
     )
     calc.role_card = calc.enhance_summation_card_value(calc.phantom_card)
 
@@ -1995,7 +2007,7 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
             score_calc = scoreDetail[0] if isinstance(scoreDetail, list) else scoreDetail
             score_title = score_calc.get("title", f"综合评分-{char_name}")
             setattr(calc, "_score_title", score_title)
-            score_report = score_calc["func"](calc, role_detail)
+            score_report = await asyncio.to_thread(score_calc["func"], calc, role_detail)
             if score_report is not None:
                 logger.info(
                     f"[鸣潮·优化] {score_title}: {score_report.score:.1f}/150"
@@ -2005,6 +2017,28 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
 
     if score_report is None:
         return f"[鸣潮] {char_name} 优化计算失败，请检查服务器连接状态"
+
+    # 仅本人查询展示建议方向, 他人/特征码查询隐藏
+    is_self = not waves_id and user_id == ev.user_id
+    img = await asyncio.to_thread(
+        asyncio.run,
+        _compose_optimize_img(
+            avatar, account_info, role_detail, locale, uid, char_name, user_pref, calc, score_report, is_self,
+        ),
+    )
+    return await convert_img(img)
+
+
+async def _compose_optimize_img(
+    avatar, account_info, role_detail, locale, uid, char_name, user_pref, calc, score_report, is_self,
+) -> Image.Image:
+    # ── 布局常量 (优化图: phantom_temp 顶部留 60px 给 "声骸培养目标参考" 标题条) ──
+    ph_sum_value = 60
+    jineng_len = 180
+    echo_list = 1400
+    score_offset = 115
+    bar_shift = 25
+    jineng_len += score_offset + bar_shift
 
     partials = sorted(
         [
@@ -2019,8 +2053,6 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
         base = t(name.rstrip("%"), locale, partial=True)
         return f"{base}%" if name.endswith("%") else base
 
-    # 仅本人查询展示建议方向, 他人/特征码查询隐藏
-    is_self = not waves_id and user_id == ev.user_id
     score_rows = [(t("评分模板", locale), _overall_template(calc, role_detail, locale))]
     _pm = getattr(score_report, "partial_max", None)
     dirs = [_pm[0]] if _pm else []
@@ -2054,7 +2086,7 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
     dd_len = _score_area_h + _RULE_GAP + rule_panel_h + 40
 
     # ── 背景 ──────────────────────────────────────────────────────────────
-    img = await asyncio.to_thread(get_custom_waves_bg, 1200, 1250 + echo_list + ph_sum_value + jineng_len + dd_len, "bg3")
+    img = get_custom_waves_bg(1200, 1250 + echo_list + ph_sum_value + jineng_len + dd_len, "bg3")
 
     # ── 固定区域 (头像/title bar/立绘/角色名 Lv/元素/武器型 等) ──
     await draw_fixed_img(img, avatar, account_info, role_detail, locale, uid=uid, char_name=char_name, user_pref=user_pref)
@@ -2334,9 +2366,7 @@ async def draw_char_optimize_img(ev: Event, uid: str, char: str, user_id: str, w
     draw_text_with_fallback(score_draw, (400, 1140 + bar_shift), f"{score_report.score:.2f}", "white", waves_font_40, "mm")
     draw_text_with_fallback(score_draw, (400, 1210 + bar_shift), t("综合评分", locale), GREY, waves_font_40, "mm")
 
-    img = add_footer(img)
-    img = await convert_img(img)
-    return img
+    return add_footer(img)
 
 
 

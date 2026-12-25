@@ -191,7 +191,7 @@ async def draw_team_rank_card(
     bar_star_h = 110
     text_bar_h = 180
     h = title_h + len(details) * bar_star_h + text_bar_h + 80
-    card_img = get_custom_waves_bg(1300, h, "bg3")
+    card_img = await asyncio.to_thread(get_custom_waves_bg, 1300, h, "bg3")
 
     text_bar_img = Image.new("RGBA", (1300, text_bar_h), color=(0, 0, 0, 0))
     text_bar_draw = ImageDraw.Draw(text_bar_img)

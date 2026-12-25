@@ -13,7 +13,6 @@ from gsuid_core.pool import to_thread
 from gsuid_core.models import Event
 from gsuid_core.utils.image.convert import convert_img
 
-from ..utils import hint
 from ..utils.util import hide_uid, get_hide_uid_pref
 from ..utils.player_store import (
     read_player_json,
@@ -31,10 +30,9 @@ from ..utils.image import (
     get_square_weapon,
     cropped_square_avatar,
 )
-from ..utils.api.model import AccountBaseInfo
 from ..utils.waves_api import waves_api
-from ..utils.error_reply import WAVES_CODE_102
 from ..wutheringwaves_config import PREFIX
+from ..wutheringwaves_charinfo import base_info_cache
 from ..utils.fonts.waves_fonts import (
     waves_font_18,
     waves_font_20,
@@ -907,15 +905,9 @@ async def draw_uid_avatar(uid, ev, card_img):
         card_img.paste(title, (0, 0), title)
 
     else:
-        _, ck = await waves_api.get_ck_result(uid, ev.user_id, ev.bot_id)
-        if not ck:
-            return hint.error_reply(WAVES_CODE_102)
-        account_info = await waves_api.get_base_info(uid, ck)
-        if not account_info.success:
-            return account_info.throw_msg()
-        if not account_info.data:
-            return f"用户未展示数据，请尝试【{PREFIX}登录】"
-        account_info = AccountBaseInfo.model_validate(account_info.data)
+        account_info, _, _ = await base_info_cache.load_account_context(uid, ev.user_id, ev.bot_id)
+        if isinstance(account_info, str):
+            return account_info
 
         base_info_bg = draw_base_info_bg(
             f"{account_info.name[:10]}",

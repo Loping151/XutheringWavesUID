@@ -1,4 +1,5 @@
 import time
+import asyncio
 from typing import List, Union
 from pathlib import Path
 
@@ -6,12 +7,14 @@ from PIL import Image, ImageDraw, ImageFilter, ImageEnhance
 
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event
-from gsuid_core.pool import to_thread
 from gsuid_core.utils.image.convert import convert_img
 from gsuid_core.utils.image.image_tools import crop_center_img
 
 from ..utils.util import hide_uid, get_hide_uid_pref
+from ..utils.hint import error_reply
 from ..utils.cache import TimedCache
+from ..utils.waves_api import waves_api
+from ..utils.error_reply import WAVES_CODE_102
 from ..utils.image import (
     RED,
     GOLD,
@@ -47,7 +50,7 @@ def display_char_name(role_id, role_name):
     name = SPECIAL_CHAR_NAME.get(str(role_id), role_name)
     return NAME_ALIAS.get(name, name)
 
-refresh_char_bg = Image.open(TEXT_PATH / "refresh_char_bg.png")
+refresh_char_bg = Image.open(TEXT_PATH / "refresh_char_bg.png").convert("RGBA")
 refresh_yes = Image.open(TEXT_PATH / "refresh_yes.png")
 refresh_yes = refresh_yes.resize((40, 40))
 refresh_no = Image.open(TEXT_PATH / "refresh_no.png")
@@ -142,10 +145,9 @@ def get_refresh_interval_notify(time_stamp: int, is_single_refresh: bool = False
 
 async def get_refresh_role_img(width: int, height: int, panel_top: int = 470):
     path = await get_random_share_bg_path()
-    return await _render_refresh_role_img(path, width, height, panel_top)
+    return _render_refresh_role_img(path, width, height, panel_top)
 
 
-@to_thread
 def _render_refresh_role_img(path: Path, width: int, height: int, panel_top: int = 470):
     img = Image.open(path).convert("RGBA")
     if path.name in refresh_role_map:
@@ -201,7 +203,6 @@ def _render_refresh_role_img(path: Path, width: int, height: int, panel_top: int
     return result
 
 
-# TODO: PIL 卸到线程池 (await/PIL 深度交错, draw_pic 已单独卸载)
 async def draw_refresh_char_detail_img(
     bot: Bot,
     ev: Event,
@@ -209,6 +210,7 @@ async def draw_refresh_char_detail_img(
     uid: str,
     buttons: List[WavesButton],
     refresh_type: Union[str, List[str]] = "all",
+    skip_img_on_update: bool = False,
 ):
     # 判断是单角色刷新还是全部刷新
     is_single_refresh = refresh_type != "all"
@@ -237,6 +239,7 @@ async def draw_refresh_char_detail_img(
             refresh_type,
             is_single_refresh,
             is_view,
+            skip_img_on_update,
         )
 
 
@@ -249,23 +252,43 @@ async def _draw_refresh_char_detail_img(
     refresh_type: Union[str, List[str]],
     is_single_refresh: bool,
     is_view: bool,
+    skip_img_on_update: bool = False,
 ):
     if not is_view:
         time_stamp = can_refresh_card(user_id, uid, is_single_refresh)
         if time_stamp > 0:
             return get_refresh_interval_notify(time_stamp, is_single_refresh), 0, None
 
-    info, ck, self_ck = await base_info_cache.load_account_context(
-        uid, user_id, ev.bot_id, require_fresh=not is_view
-    )
+    waves_map = {"refresh_update": {}, "refresh_unchanged": {}, "top_improver": None}
+    waves_datas = None
+    if is_view:
+        info, _, self_ck = await base_info_cache.load_account_context(uid, user_id, ev.bot_id)
+    else:
+        self_ck, ck = await waves_api.get_ck_result(uid, user_id, ev.bot_id)
+        if not ck:
+            return error_reply(WAVES_CODE_102), 0, None
+        info, waves_datas = await asyncio.gather(
+            base_info_cache.get_or_fetch_account_info(uid, ck, require_fresh=True),
+            refresh_char(
+                ev,
+                uid,
+                user_id,
+                ck,
+                waves_map=waves_map,
+                is_self_ck=self_ck,
+                refresh_type=refresh_type,
+                is_self=user_id == ev.user_id,
+            ),
+        )
     if isinstance(info, str):
         return info, 0, None
+    if isinstance(waves_datas, str):
+        return waves_datas, 0, None
     account_info = info
     user_pref = await get_hide_uid_pref(uid, user_id, ev.bot_id)
     # 更新group id
     await WavesBind.insert_waves_uid(user_id, ev.bot_id, uid, ev.group_id, lenth_limit=9)
 
-    waves_map = {"refresh_update": {}, "refresh_unchanged": {}, "top_improver": None}
     if is_view:
         all_waves_datas = await get_all_role_detail_info_list(uid)
         if not all_waves_datas:
@@ -275,19 +298,6 @@ async def _draw_refresh_char_detail_img(
             "refresh_unchanged": {i.role.roleId: i.model_dump() for i in all_waves_datas},
             "top_improver": None,
         }
-    else:
-        waves_datas = await refresh_char(
-            ev,
-            uid,
-            user_id,
-            ck,
-            waves_map=waves_map,
-            is_self_ck=self_ck,
-            refresh_type=refresh_type,
-            is_self=user_id == ev.user_id,
-        )
-        if isinstance(waves_datas, str):
-            return waves_datas, 0, None
 
     role_detail_list = [
         RoleDetailData(**r) for key in ["refresh_update", "refresh_unchanged"] for r in waves_map[key].values()
@@ -296,6 +306,27 @@ async def _draw_refresh_char_detail_img(
     if not role_detail_list:
         return f"[鸣潮] 暂无角色面板数据，请确认账号已展示角色后重试", 0, None
 
+    role_update = len(waves_map["refresh_update"])
+    img = None
+    if not (skip_img_on_update and role_update):
+        avatar_pair = await draw_pic_with_ring(ev)
+        img = await asyncio.to_thread(
+            asyncio.run,
+            _compose_refresh_img(
+                uid, account_info, user_pref, avatar_pair, role_detail_list, waves_map, buttons,
+                self_ck, is_single_refresh, is_view,
+            ),
+        )
+        img = await convert_img(img)
+    if not is_view:
+        set_cache_refresh_card(user_id, uid, is_single_refresh)
+    return img, role_update, waves_map.get("top_improver")
+
+
+async def _compose_refresh_img(
+    uid, account_info, user_pref, avatar_pair, role_detail_list, waves_map, buttons,
+    self_ck, is_single_refresh, is_view,
+) -> Image.Image:
     # 总角色个数
     role_len = len(role_detail_list)
     # 刷新个数
@@ -388,7 +419,7 @@ async def _draw_refresh_char_detail_img(
     img.paste(base_info_bg, (15, 20), base_info_bg)
 
     # 头像 头像环
-    avatar, avatar_ring = await draw_pic_with_ring(ev)
+    avatar, avatar_ring = avatar_pair
     img.paste(avatar, (25, 70), avatar)
     img.paste(avatar_ring, (35, 80), avatar_ring)
 
@@ -437,20 +468,15 @@ async def _draw_refresh_char_detail_img(
         else:
             refresh_bar.alpha_composite(refresh_no.resize((60, 60)), (bar_icon_x, -8))
         img.paste(refresh_bar, (0, 300), refresh_bar)
-    img = add_footer(img, 600, 20)
-    img = await convert_img(img)
-    if not is_view:
-        set_cache_refresh_card(user_id, uid, is_single_refresh)
-    return img, role_update, waves_map.get("top_improver")
+    return add_footer(img, 600, 20)
 
 
 async def draw_pic(char_rank: WavesCharRank, isUpdate=False):
     pic = await get_square_avatar(char_rank.roleId)
     star_bg = await get_star_bg(char_rank.starLevel)
-    return await _compose_refresh_char_pic(char_rank, pic, star_bg, isUpdate)
+    return _compose_refresh_char_pic(char_rank, pic, star_bg, isUpdate)
 
 
-@to_thread
 def _compose_refresh_char_pic(char_rank: WavesCharRank, pic, star_bg, isUpdate=False):
     resize_pic = pic.resize((200, 200))
     img = refresh_char_bg.copy()

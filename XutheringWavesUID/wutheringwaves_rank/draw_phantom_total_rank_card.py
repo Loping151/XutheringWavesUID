@@ -536,7 +536,7 @@ async def draw_phantom_total_rank(bot: Bot, ev: Event, char: str, pages: int) ->
 
     text_bar_h = 130
     total_height = TITLE_H + text_bar_h + ITEM_H * len(details) + 60
-    card_img = get_custom_waves_bg(WIDTH, total_height, "bg3")
+    card_img = await asyncio.to_thread(get_custom_waves_bg, WIDTH, total_height, "bg3")
 
     compose_cond_bar(card_img, rank_standard(char_id, char, "单声骸分数"), TITLE_H, text_bar_h)
 

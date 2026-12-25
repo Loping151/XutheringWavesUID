@@ -130,7 +130,7 @@ class WavesCharRank(BaseModel):
 async def get_waves_char_rank(uid, all_role_detail, need_expected_damage=False, need_overall_score=False, with_teams=False):
     if not all_role_detail:
         all_role_detail = await get_all_role_detail_info(uid)
-    return _compute_char_rank(all_role_detail, need_expected_damage, need_overall_score, with_teams)
+    return await asyncio.to_thread(_compute_char_rank, all_role_detail, need_expected_damage, need_overall_score, with_teams)
 
 
 def role_box(all_role_detail) -> dict:

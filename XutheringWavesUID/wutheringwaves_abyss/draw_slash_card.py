@@ -13,7 +13,6 @@ from ..utils.util import hide_uid, get_hide_uid_pref
 from ..utils.waves_api import waves_api
 from ..utils.error_reply import WAVES_CODE_102
 from ..utils.api.model import (
-    SlashDetail,
     AccountBaseInfo,
     RoleList,
 )
@@ -77,8 +76,12 @@ async def draw_slash_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
                 if layer.isdigit() and 1 <= int(layer) <= 12:
                     challengeIds = [int(layer)]
 
+        slash_detail, account_info_res, role_info_res = await asyncio.gather(
+            get_slash_data(uid, ck, is_self_ck, peek),
+            waves_api.get_base_info(uid, ck),
+            waves_api.get_role_info(uid, ck),
+        )
         # 冥海数据
-        slash_detail: Union[SlashDetail, str] = await get_slash_data(uid, ck, is_self_ck, peek)
         if isinstance(slash_detail, str):
             return slash_detail
 
@@ -105,7 +108,6 @@ async def draw_slash_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
             return SLASH_ERROR_MESSAGE_NO_DATA
 
         # 账户数据
-        account_info_res = await waves_api.get_base_info(uid, ck)
         if not account_info_res.success:
             return account_info_res.throw_msg()
         if not account_info_res.data:
@@ -121,7 +123,6 @@ async def draw_slash_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
         rover_map = await get_rover_detail_map(uid)
 
         # 获取角色信息列表（用于获取角色等级）
-        role_info_res = await waves_api.get_role_info(uid, ck)
         role_info_list = []
         if role_info_res.success and role_info_res.data:
             try:

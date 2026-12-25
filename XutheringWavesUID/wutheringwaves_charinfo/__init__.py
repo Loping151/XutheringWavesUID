@@ -75,6 +75,16 @@ def _concat_pk_images(im1, im2):
     return new_im
 
 
+async def _draw_panel_diff(ev, uid, char, user_id, old_detail, **kwargs):
+    old_im, new_im = await asyncio.gather(
+        draw_char_detail_img(ev, uid, char, user_id, None, need_convert_img=False, role_detail_override=old_detail),
+        draw_char_detail_img(ev, uid, char, user_id, None, need_convert_img=False, **kwargs),
+    )
+    if isinstance(old_im, Image.Image) and isinstance(new_im, Image.Image):
+        new_im = await _concat_pk_images(old_im, new_im)
+    return await convert_img(new_im) if isinstance(new_im, Image.Image) else new_im
+
+
 def _has_phantom(role_detail) -> bool:
     """面板是否有声骸数据(有则出伤害计算部分)。"""
     pd = getattr(role_detail, "phantomData", None)
@@ -690,12 +700,22 @@ async def _send_one_char_detail(bot: Bot, ev: Event):
             old_detail = None
 
     buttons = []
-    msg, num_updated, _top_improver = await draw_refresh_char_detail_img(bot, ev, user_id, uid, buttons, refresh_type)
+    is_diff = refresh_behavior == "concat_diff" and old_detail is not None
+    msg, num_updated, _top_improver = await draw_refresh_char_detail_img(
+        bot, ev, user_id, uid, buttons, refresh_type, skip_img_on_update=is_diff
+    )
 
     if num_updated <= 0:
         if isinstance(msg, str) or isinstance(msg, bytes):
             seg = MessageSegment.image(msg) if isinstance(msg, bytes) else msg
             await bot.send_option(_with_tip(seg, tip), buttons)
+        return
+
+    if is_diff:
+        im = await _draw_panel_diff(ev, uid, char, user_id, old_detail, prev_detail=old_detail)
+        if isinstance(im, bytes):
+            im = MessageSegment.image(im)
+        await bot.send(_append_advice(ev, _with_tip(im, tip)))
         return
 
     refresh_seg = MessageSegment.image(msg)
@@ -710,32 +730,7 @@ async def _send_one_char_detail(bot: Bot, ev: Event):
         await bot.send(_append_advice(ev, im))
         return
 
-    if refresh_behavior == "concat_diff":
-        new_im = await draw_char_detail_img(
-            ev, uid, char, user_id, None, need_convert_img=False, prev_detail=old_detail
-        )
-        old_im = None
-        if old_detail is not None and isinstance(new_im, Image.Image):
-            old_im = await draw_char_detail_img(
-                ev, uid, char, user_id, None, need_convert_img=False, role_detail_override=old_detail
-            )
-        if isinstance(old_im, Image.Image) and isinstance(new_im, Image.Image):
-            diff_im = await _concat_pk_images(old_im, new_im)
-            seg = MessageSegment.image(await convert_img(diff_im))
-            await bot.send(_append_advice(ev, _with_tip(seg, tip)))
-            return
-        # 无旧数据(无从对比): 退回 concatenate, 刷新小图与面板拼成一张
-        if isinstance(new_im, str):
-            await bot.send(_append_advice(ev, _with_tip([refresh_seg, new_im], tip)))
-            return
-        if isinstance(new_im, Image.Image):
-            merged = await _concat_refresh_and_detail(msg, new_im)
-            await bot.send(_append_advice(ev, _with_tip(MessageSegment.image(await convert_img(merged)), tip)))
-            return
-        await bot.send_option(_append_advice(ev, _with_tip(refresh_seg, tip)), buttons)
-        return
-
-    if refresh_behavior == "concatenate":
+    if refresh_behavior in ("concatenate", "concat_diff"):
         im = await draw_char_detail_img(
             ev, uid, char, user_id, None, need_convert_img=False, prev_detail=old_detail
         )
@@ -1030,23 +1025,12 @@ async def _send_char_detail2(bot: Bot, ev: Event):
             return
         uid, user_id = _ru
         # 换声骸且原面板 5 件齐全: 替换前后左右拼接对比 (同刷新 concat_diff)
-        old_im = None
+        old_detail = None
         if not waves_id and has_phantom_change(change_list_regex):
             char_id = char_name_to_char_id(matched)
             old_detail = await get_char_detail_for_id(uid, char_id) if char_id else None
-            if old_detail is not None and _has_full_phantom(old_detail):
-                old_im = await draw_char_detail_img(
-                    ev, uid, char, user_id, None, need_convert_img=False, role_detail_override=old_detail
-                )
-        if isinstance(old_im, Image.Image):
-            new_im = await draw_char_detail_img(
-                ev, uid, char, user_id, waves_id, need_convert_img=False, change_list_regex=change_list_regex
-            )
-            if isinstance(new_im, Image.Image):
-                diff_im = await convert_img(await _concat_pk_images(old_im, new_im))
-                await bot.send(_append_advice(ev, res.wrap(diff_im, canonical_cmd)), False)
-                return
-            im = new_im
+        if old_detail is not None and _has_full_phantom(old_detail):
+            im = await _draw_panel_diff(ev, uid, char, user_id, old_detail, change_list_regex=change_list_regex)
         else:
             im = await draw_char_detail_img(ev, uid, char, user_id, waves_id, change_list_regex=change_list_regex)
         at_sender = False

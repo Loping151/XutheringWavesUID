@@ -1,3 +1,4 @@
+import asyncio
 from typing import Dict, List, Optional, Tuple, Union
 
 from PIL import Image, ImageDraw
@@ -143,10 +144,11 @@ async def draw_weight_settings(bot: Bot, ev: Event) -> Union[str, bytes]:
             avatar = await get_event_avatar(ev)
             for r in data["rows"] + data["group_rows"]:
                 r["avatar"] = pil_to_b64((await get_square_avatar(r["cid"])).resize((92, 92)), quality=80)
+            bg_img = await asyncio.to_thread(get_waves_bg, 760, 1200, "bg3")
             context = {
                 "uid": data["uid_masked"],
                 "avatar_url": pil_to_b64(avatar, quality=75) if avatar else "",
-                "bg_url": pil_to_b64(get_waves_bg(760, 1200, "bg3"), quality=70),
+                "bg_url": pil_to_b64(bg_img, quality=70),
                 "rows": data["rows"],
                 "group_rows": data["group_rows"],
                 "sub": data["sub"],

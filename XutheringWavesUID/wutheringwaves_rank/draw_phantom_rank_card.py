@@ -279,7 +279,10 @@ async def draw_phantom_rank_img(
     except Exception:
         pass
 
-    rankInfoList = await get_all_phantom_rank_info(list(users), find_char_id, tokenLimitFlag, wavesTokenUsersMap)
+    rankInfoList = await asyncio.to_thread(
+        asyncio.run,
+        get_all_phantom_rank_info(list(users), find_char_id, tokenLimitFlag, wavesTokenUsersMap),
+    )
     if len(rankInfoList) == 0:
         msg = [f"[鸣潮] 群【{ev.group_id}】暂无【{char_name}】满5副词条声骸数据", f"请使用【{PREFIX}刷新面板】后再使用此功能！"]
         if tokenLimitFlag:
@@ -309,7 +312,7 @@ async def draw_phantom_rank_img(
 
     text_bar_h = 130
     total_height = TITLE_H + text_bar_h + ITEM_H * len(details) + 60
-    card_img = get_custom_waves_bg(GROUP_WIDTH, total_height, "bg3")
+    card_img = await asyncio.to_thread(get_custom_waves_bg, GROUP_WIDTH, total_height, "bg3")
 
     top_scores = [r.score for r in details[:page_item_count]]
     avg_val = sum(top_scores) / len(top_scores) if top_scores else 0

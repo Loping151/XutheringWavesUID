@@ -1,3 +1,5 @@
+import asyncio
+
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
@@ -111,7 +113,7 @@ async def handle_all_char_alias(bot: Bot, ev: Event):
     use_html_render = WutheringWavesConfig.get_config("UseHtmlRender").data
     if PLAYWRIGHT_AVAILABLE and use_html_render:
         try:
-            bg_img = get_custom_waves_bg(bg="bg12", crop=False)
+            bg_img = await asyncio.to_thread(get_custom_waves_bg, bg="bg12", crop=False)
             bg_url = pil_to_b64(bg_img, quality=75)
             footer_b64 = get_footer_b64(footer_type="white") or ""
 

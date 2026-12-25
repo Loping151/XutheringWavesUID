@@ -25,6 +25,7 @@ from gsuid_core.models import Event
 from gsuid_core.utils.image.utils import sget
 from gsuid_core.utils.image.image_tools import crop_center_img
 
+from .cache import TimedCache
 from .localization import t
 from .at_help import is_valid_at
 from .ascension.char import get_char_model
@@ -780,6 +781,17 @@ def is_qq_default_avatar(content: bytes) -> bool:
     return hashlib.md5(content).hexdigest() in QQ_DEFAULT_AVATAR_MD5
 
 
+avatar_cache = TimedCache(600, 200)
+
+
+async def _get_avatar_content(url: str) -> bytes:
+    content = avatar_cache.get(url)
+    if content is None:
+        content = (await sget(url)).content
+        avatar_cache.set(url, content)
+    return content
+
+
 async def get_qq_avatar(
     qid: Optional[Union[int, str]] = None,
     avatar_url: Optional[str] = None,
@@ -789,7 +801,7 @@ async def get_qq_avatar(
         avatar_url = f"http://q1.qlogo.cn/g?b=qq&nk={qid}&s={size}"
     elif avatar_url is None:
         return None  # 并非 QQ 来源
-    content = (await sget(avatar_url)).content
+    content = await _get_avatar_content(avatar_url)
     if is_qq_default_avatar(content):
         return None
     return Image.open(BytesIO(content)).convert("RGBA")
@@ -812,7 +824,7 @@ async def get_event_avatar(
         avatar_url: str = ev.sender["avatar"]
         if avatar_url.startswith(("http", "https")):
             try:
-                content = (await sget(avatar_url)).content
+                content = await _get_avatar_content(avatar_url)
                 if not is_qq_default_avatar(content):
                     img = Image.open(BytesIO(content)).convert("RGBA")
             except Exception:
@@ -880,32 +892,10 @@ def add_footer(
     return img
 
 
-async def change_color(
-    chain,
-    color: tuple = (255, 255, 255),
-    w: Optional[int] = None,
-    h: Optional[int] = None,
-):
-    # 获取图像数据
-    pixels = chain.load()  # 加载像素数据
-    if w is None:
-        w = chain.size[0]
-    if h is None:
-        h = chain.size[1]
-
-    if not isinstance(h, int) or not isinstance(w, int):
-        return chain
-
-    # 如果 color 是 RGBA，只取前三个
-    if len(color) == 4:
-        color = color[:3]
-
-    # 遍历图像的每个像素
-    for y in range(h):  # 图像高度
-        for x in range(w):  # 图像宽度
-            r, g, b, a = pixels[x, y]
-            pixels[x, y] = color + (a,)
-
+async def change_color(chain: Image.Image, color: tuple = (255, 255, 255)) -> Image.Image:
+    solid = Image.new("RGBA", chain.size, color[:3])
+    solid.putalpha(chain.getchannel("A"))
+    chain.paste(solid)
     return chain
 
 

@@ -65,14 +65,17 @@ async def draw_abyss_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
         elif "实验" in text or "实验" in command:
             difficultyName = "实验区"
 
-        account_info_res = await waves_api.get_base_info(uid, ck)
+        account_info_res, abyss_data, role_info_res = await asyncio.gather(
+            waves_api.get_base_info(uid, ck),
+            get_abyss_data(uid, ck, is_self_ck, peek),
+            waves_api.get_role_info(uid, ck),
+        )
         if not account_info_res.success:
             return account_info_res.throw_msg()
         if not account_info_res.data:
             return not_shown_msg(uid, peek)
         account_info = AccountBaseInfo.model_validate(account_info_res.data)
 
-        abyss_data = await get_abyss_data(uid, ck, is_self_ck, peek)
         if isinstance(abyss_data, str) or not abyss_data:
             return abyss_data
         if not abyss_data.isUnlock:
@@ -103,7 +106,6 @@ async def draw_abyss_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
         role_detail_info_map = await get_all_roleid_detail_info(uid)
         rover_map = await get_rover_detail_map(uid)
 
-        role_info_res = await waves_api.get_role_info(uid, ck)
         role_info_list = []
         if role_info_res.success and role_info_res.data:
             try:

@@ -151,8 +151,9 @@ async def draw_gacha_rank_card(bot, ev: Event) -> Union[str, bytes]:
             msg.append(f"当前排行开启了登录验证，请使用命令【{PREFIX}登录】登录后此功能！")
         return "\n".join(msg)
 
-    rankInfoList, below_count, below_max = await get_all_gacha_rank_info(
-        list(users), min_pull, tokenLimitFlag, wavesTokenUsersMap
+    rankInfoList, below_count, below_max = await asyncio.to_thread(
+        asyncio.run,
+        get_all_gacha_rank_info(list(users), min_pull, tokenLimitFlag, wavesTokenUsersMap),
     )
     if len(rankInfoList) == 0:
         msg = []

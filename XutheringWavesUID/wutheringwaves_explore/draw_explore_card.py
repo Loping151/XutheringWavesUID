@@ -38,14 +38,16 @@ async def draw_explore_img(ev: Event, uid: str, user_id: str):
             return error_reply(WAVES_CODE_102)
         user_pref = await get_hide_uid_pref(uid, user_id, ev.bot_id)
 
-        account_info_res = await waves_api.get_base_info(uid, ck)
+        account_info_res, explore_data_res = await asyncio.gather(
+            waves_api.get_base_info(uid, ck),
+            waves_api.get_explore_data(uid, ck),
+        )
         if not account_info_res.success:
             return account_info_res.throw_msg()
         if not account_info_res.data:
             return f"用户未展示数据，请尝试【{PREFIX}登录】"
         account_info = AccountBaseInfo.model_validate(account_info_res.data)
 
-        explore_data_res = await waves_api.get_explore_data(uid, ck)
         if not explore_data_res.success:
             return explore_data_res.throw_msg()
         explore_data = ExploreList.model_validate(explore_data_res.data)

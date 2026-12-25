@@ -26,6 +26,7 @@ from .pagination import (
     paginate_group_rank,
     group_rank_empty_page_message,
 )
+from ._permissions import get_rank_token_condition
 from ..utils.char_info_utils import get_rover_detail_map
 from .rank_badge import draw_rank_badge, paste_chain_badge, draw_bot_name_badge
 from .slash_rank import is_limited_5star
@@ -51,7 +52,7 @@ from ..utils.api.wwapi import (
 from ..utils.player_store import read_player_json
 from ..utils.ascension.char import get_char_model
 from ..utils.name_convert import char_id_to_char_name
-from ..utils.database.models import WavesBind, WavesUser
+from ..utils.database.models import WavesBind
 from ..wutheringwaves_config import PREFIX, WutheringWavesConfig
 from ..utils.fonts.waves_fonts import (
     fit_text,
@@ -225,7 +226,7 @@ async def draw_all_matrix_rank_card(
 
     total_height = header_height + item_spacing * char_list_len + footer_height
 
-    card_img = get_waves_bg(width, total_height, "bg9")
+    card_img = await asyncio.to_thread(get_waves_bg, width, total_height, "bg9")
 
     # title — 使用 matrix.png
     title_bg = Image.open(TEXT_PATH / "matrix.png").convert("RGBA")
@@ -677,25 +678,6 @@ async def get_all_matrix_rank_info(
     return rankInfoList
 
 
-async def get_matrix_rank_token_condition(ev) -> Tuple[bool, Dict[Tuple[str, str], str]]:
-    """检查矩阵排行的权限配置 (与冥海一致)"""
-    tokenLimitFlag = False
-    wavesTokenUsersMap: Dict[Tuple[str, str], str] = {}
-
-    WavesRankNoLimitGroup = WutheringWavesConfig.get_config("WavesRankNoLimitGroup").data
-    if ev.group_id and WavesRankNoLimitGroup and ev.group_id in WavesRankNoLimitGroup:
-        return tokenLimitFlag, wavesTokenUsersMap
-
-    WavesRankUseTokenGroup = WutheringWavesConfig.get_config("WavesRankUseTokenGroup").data
-    RankUseToken = WutheringWavesConfig.get_config("RankUseToken").data
-    if (ev.group_id and WavesRankUseTokenGroup and ev.group_id in WavesRankUseTokenGroup) or RankUseToken:
-        wavesTokenUsers = await WavesUser.get_waves_all_user()
-        wavesTokenUsersMap = {(w.user_id, w.uid): w.cookie for w in wavesTokenUsers}
-        tokenLimitFlag = True
-
-    return tokenLimitFlag, wavesTokenUsersMap
-
-
 async def get_role_chain_count(uid: str, role_id: int) -> int:
     """获取角色共鸣链数量, 漂泊者走 rover.json"""
     try:
@@ -731,7 +713,7 @@ async def draw_matrix_rank_list(
     logger.info(f"[鸣潮·矩阵排行] 群排行 start: {start_time}")
 
     # 检查权限配置
-    tokenLimitFlag, wavesTokenUsersMap = await get_matrix_rank_token_condition(ev)
+    tokenLimitFlag, wavesTokenUsersMap = await get_rank_token_condition(ev)
 
     # 获取群里的所有用户
     users = await WavesBind.get_group_all_uid(ev.group_id)
@@ -744,8 +726,9 @@ async def draw_matrix_rank_list(
         msg.append("")
         return "\n".join(msg)
 
-    rankInfoList = await get_all_matrix_rank_info(
-        list(users), tokenLimitFlag, wavesTokenUsersMap, team_key
+    rankInfoList = await asyncio.to_thread(
+        asyncio.run,
+        get_all_matrix_rank_info(list(users), tokenLimitFlag, wavesTokenUsersMap, team_key),
     )
     if len(rankInfoList) == 0:
         msg = []
@@ -810,7 +793,7 @@ async def draw_matrix_rank_list(
 
     total_height = header_height + item_spacing * len(rankInfoList_display) + footer_height
 
-    card_img = get_waves_bg(width, total_height, "bg9")
+    card_img = await asyncio.to_thread(get_waves_bg, width, total_height, "bg9")
 
     # title — 统一按普通矩阵群榜的1000px基准画布绘制；单队窄图只在最后裁右侧。
     # 不能直接按800px缩放，否则 matrix.png 和 char_mask 高度不足会被向下补透明区。

@@ -175,21 +175,8 @@ async def send_card(
             f"[鸣潮·角色状态] 角色数量不一致，role_info.roleNum:{len(role_info.roleList)} != save_data:{len(save_data)}"
         )
         return
-    account_info = await waves_api.get_base_info(uid, token=token)
-    if not account_info.success:
-        return account_info.throw_msg()
-    if not account_info.data:
-        return f"用户未展示数据，请尝试【{PREFIX}登录】"
-    account_info = AccountBaseInfo.model_validate(account_info.data)
-    if len(waves_data) != 1 and account_info.roleNum != len(save_data):
-        logger.warning(
-            f"[鸣潮·角色状态] 角色数量不一致，role_info.roleNum:{account_info.roleNum} != save_data:{len(save_data)}"
-        )
-        return
 
-    hide_uid_flag = await resolve_hide_uid(uid, user_id, bot_id)
-
-    def _build_meta(rank):
+    def _build_meta(rank, account_info, hide_uid_flag):
         meta = {
             "user_id": user_id,
             "waves_id": f"{account_info.id}",
@@ -210,6 +197,17 @@ async def send_card(
     async def _upload_rank() -> bool:
         activate(None)
         try:
+            account_info = await waves_api.get_base_info(uid, token=token)
+            if not account_info.success or not account_info.data:
+                return False
+            account_info = AccountBaseInfo.model_validate(account_info.data)
+            if len(waves_data) != 1 and account_info.roleNum != len(save_data):
+                logger.warning(
+                    f"[鸣潮·角色状态] 角色数量不一致，role_info.roleNum:{account_info.roleNum} != save_data:{len(save_data)}"
+                )
+                return False
+            hide_uid_flag = await resolve_hide_uid(uid, user_id, bot_id)
+
             if len(waves_data) == 1:
                 box = role_box(save_data)
                 results = await asyncio.gather(
@@ -223,7 +221,7 @@ async def send_card(
             else:
                 ranks = await get_waves_char_rank(uid, save_data, True, need_overall_score=False, with_teams=True)
             if ranks:
-                return True in await run_item(QUEUE_SCORE_RANK, _build_meta(ranks))
+                return True in await run_item(QUEUE_SCORE_RANK, _build_meta(ranks, account_info, hide_uid_flag))
         except Exception as e:
             logger.warning(f"[鸣潮·评分] 排行上传失败 uid={uid}: {e}")
         return False
@@ -457,7 +455,10 @@ async def refresh_char(
     if not ck:
         return error_reply(WAVES_CODE_102)
     # 共鸣者信息
-    role_info = await waves_api.get_role_info(uid, ck)
+    requests = [waves_api.get_role_info(uid, ck)]
+    if is_self_ck and isinstance(refresh_type, list) and len(refresh_type) == 1:
+        requests.append(waves_api.get_role_detail_info(refresh_type[0], uid, ck))
+    role_info, *prefetched = await asyncio.gather(*requests)
     if not role_info.success:
         return role_info.throw_msg()
 
@@ -516,6 +517,8 @@ async def refresh_char(
     semaphore = await semaphore_manager.get_semaphore()
 
     async def limited_get_role_detail_info(role_id, uid, ck):
+        if prefetched:
+            return prefetched[0]
         async with semaphore:
             return await waves_api.get_role_detail_info(role_id, uid, ck)
 

@@ -222,8 +222,11 @@ async def draw_matrix_img(ev: Event, uid: str, user_id: str, peek: bool = False)
     if not ck:
         return error_reply(WAVES_CODE_102)
 
+    matrix_detail, account_info = await asyncio.gather(
+        get_matrix_data(uid, ck, is_self_ck, peek),
+        _get_account_info(uid, ck),
+    )
     # 矩阵数据
-    matrix_detail: Union[MatrixDetail, str] = await get_matrix_data(uid, ck, is_self_ck, peek)
     if isinstance(matrix_detail, str):
         return matrix_detail
 
@@ -237,6 +240,9 @@ async def draw_matrix_img(ev: Event, uid: str, user_id: str, peek: bool = False)
     if not has_record:
         return MATRIX_ERROR_NO_DATA
 
+    if isinstance(account_info, str):
+        return account_info
+
     # 匹配角色ID (一次匹配，save + upload 共用)
     char_ids_map = await match_all_char_ids(matrix_detail) if is_self_ck else {}
 
@@ -248,7 +254,7 @@ async def draw_matrix_img(ev: Event, uid: str, user_id: str, peek: bool = False)
             ev,
             uid,
             user_id,
-            ck,
+            account_info,
             matrix_detail,
             is_self_ck,
             target_mode_id,
@@ -256,7 +262,7 @@ async def draw_matrix_img(ev: Event, uid: str, user_id: str, peek: bool = False)
         )
     else:
         # 未登录: 展示所有模式，不区分稳态/奇点
-        result = await _draw_matrix_index_html(ev, uid, user_id, ck, matrix_detail)
+        result = await _draw_matrix_index_html(ev, uid, user_id, account_info, matrix_detail)
 
     if isinstance(result, bytes) and not peek:
         await save_matrix_record(uid, matrix_detail, char_ids_map)
@@ -264,12 +270,8 @@ async def draw_matrix_img(ev: Event, uid: str, user_id: str, peek: bool = False)
     return result
 
 
-async def _get_common_context(ev: Event, uid: str, user_id: str, ck: str) -> Union[dict, str]:
+async def _get_common_context(ev: Event, uid: str, user_id: str, account_info: AccountBaseInfo) -> dict:
     """获取用户卡片等通用上下文"""
-    account_info = await _get_account_info(uid, ck)
-    if isinstance(account_info, str):
-        return account_info
-
     user_pref = await get_hide_uid_pref(uid, user_id, ev.bot_id)
 
     avatar = await get_event_avatar(ev)
@@ -302,14 +304,10 @@ def _get_current_date() -> str:
 
 
 async def _draw_matrix_index_pil(
-    ev: Event, uid: str, user_id: str, ck: str, matrix_detail: MatrixDetail
+    ev: Event, uid: str, user_id: str, account_info: AccountBaseInfo, matrix_detail: MatrixDetail
 ) -> Union[bytes, str]:
     user_pref = await get_hide_uid_pref(uid, user_id, ev.bot_id)
     try:
-        account_info = await _get_account_info(uid, ck)
-        if isinstance(account_info, str):
-            return account_info
-
         return await draw_matrix_index_img_pil(
             ev,
             account_info,
@@ -326,17 +324,13 @@ async def _draw_matrix_detail_pil(
     ev: Event,
     uid: str,
     user_id: str,
-    ck: str,
+    account_info: AccountBaseInfo,
     matrix_detail: MatrixDetail,
     target_mode_id: int = 1,
     char_ids_map: dict = None,
 ) -> Union[bytes, str]:
     user_pref = await get_hide_uid_pref(uid, user_id, ev.bot_id)
     try:
-        account_info = await _get_account_info(uid, ck)
-        if isinstance(account_info, str):
-            return account_info
-
         role_detail_info_map = await get_all_roleid_detail_info(uid)
         rover_map = await get_rover_detail_map(uid)
         return await draw_matrix_detail_img_pil(
@@ -356,17 +350,15 @@ async def _draw_matrix_detail_pil(
 
 
 async def _draw_matrix_index_html(
-    ev: Event, uid: str, user_id: str, ck: str, matrix_detail: MatrixDetail
+    ev: Event, uid: str, user_id: str, account_info: AccountBaseInfo, matrix_detail: MatrixDetail
 ) -> Union[bytes, str]:
     """未登录用户的 HTML 渲染 — 所有模式显示在一起，不区分稳态/奇点"""
     use_html_render = WutheringWavesConfig.get_config("UseHtmlRender").data
     if not PLAYWRIGHT_AVAILABLE or not use_html_render:
-        return await _draw_matrix_index_pil(ev, uid, user_id, ck, matrix_detail)
+        return await _draw_matrix_index_pil(ev, uid, user_id, account_info, matrix_detail)
 
     try:
-        ctx = await _get_common_context(ev, uid, user_id, ck)
-        if isinstance(ctx, str):
-            return ctx
+        ctx = await _get_common_context(ev, uid, user_id, account_info)
 
         # 全图背景: matrix-home-bg (不存在则回退 matrix-detail-bg-1)
         home_bg = TEXT_PATH / "matrix-home-bg.png"
@@ -408,28 +400,26 @@ async def _draw_matrix_index_html(
             return img_bytes
         else:
             logger.warning("[鸣潮·矩阵渲染] Playwright 返回空, 回退到 PIL (Index)")
-            return await _draw_matrix_index_pil(ev, uid, user_id, ck, matrix_detail)
+            return await _draw_matrix_index_pil(ev, uid, user_id, account_info, matrix_detail)
 
     except Exception as e:
         logger.exception(f"[鸣潮·矩阵渲染] HTML Index 失败: {e}")
-        return await _draw_matrix_index_pil(ev, uid, user_id, ck, matrix_detail)
+        return await _draw_matrix_index_pil(ev, uid, user_id, account_info, matrix_detail)
 
 
 async def _draw_matrix_detail_html(
-    ev: Event, uid: str, user_id: str, ck: str, matrix_detail: MatrixDetail,
+    ev: Event, uid: str, user_id: str, account_info: AccountBaseInfo, matrix_detail: MatrixDetail,
     is_self_ck: bool, target_mode_id: int = 1, char_ids_map: dict = None
 ) -> Union[bytes, str]:
     """已登录用户的 HTML 渲染 (详细队伍数据)"""
     use_html_render = WutheringWavesConfig.get_config("UseHtmlRender").data
     if not PLAYWRIGHT_AVAILABLE or not use_html_render:
         return await _draw_matrix_detail_pil(
-            ev, uid, user_id, ck, matrix_detail, target_mode_id, char_ids_map
+            ev, uid, user_id, account_info, matrix_detail, target_mode_id, char_ids_map
         )
 
     try:
-        ctx = await _get_common_context(ev, uid, user_id, ck)
-        if isinstance(ctx, str):
-            return ctx
+        ctx = await _get_common_context(ev, uid, user_id, account_info)
 
         # 静态资源
         overview_bg_url = _get_texture_b64("overview-bg.png")
@@ -554,13 +544,13 @@ async def _draw_matrix_detail_html(
         else:
             logger.warning("[鸣潮·矩阵渲染] Playwright 返回空, 回退到 PIL (Detail)")
             return await _draw_matrix_detail_pil(
-                ev, uid, user_id, ck, matrix_detail, target_mode_id, char_ids_map
+                ev, uid, user_id, account_info, matrix_detail, target_mode_id, char_ids_map
             )
 
     except Exception as e:
         logger.exception(f"[鸣潮·矩阵渲染] HTML Detail 失败: {e}")
         return await _draw_matrix_detail_pil(
-            ev, uid, user_id, ck, matrix_detail, target_mode_id, char_ids_map
+            ev, uid, user_id, account_info, matrix_detail, target_mode_id, char_ids_map
         )
 
 

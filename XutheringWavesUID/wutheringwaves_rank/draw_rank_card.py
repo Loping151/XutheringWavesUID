@@ -326,13 +326,16 @@ async def draw_rank_img(
         pass
 
     damage_title = (rankDetail and rankDetail["title"]) or "无"
-    rankInfoList = await get_all_rank_info(
-        list(users),
-        char_id,
-        find_char_id,
-        rankDetail,
-        tokenLimitFlag,
-        wavesTokenUsersMap,
+    rankInfoList = await asyncio.to_thread(
+        asyncio.run,
+        get_all_rank_info(
+            list(users),
+            char_id,
+            find_char_id,
+            rankDetail,
+            tokenLimitFlag,
+            wavesTokenUsersMap,
+        ),
     )
     if len(rankInfoList) == 0:
         msg = []
@@ -384,7 +387,7 @@ async def draw_rank_img(
     title_h = 500
     bar_star_h = 110
     h = title_h + totalNum * bar_star_h + 80
-    card_img = get_custom_waves_bg(1050, h, "bg3")
+    card_img = await asyncio.to_thread(get_custom_waves_bg, 1050, h, "bg3")
     card_img_draw = ImageDraw.Draw(card_img)
 
     bar = Image.open(TEXT_PATH / "bar.png")

@@ -1,3 +1,4 @@
+import asyncio
 from typing import Union, Optional
 from pathlib import Path
 
@@ -25,8 +26,6 @@ from ..utils.image import (
     get_custom_waves_bg,
 )
 from ..utils.api.model import WeaponData, RoleDetailData
-from ..utils.waves_api import waves_api
-from ..utils.error_reply import WAVES_CODE_102
 from ..utils.ascension.char import char_id_data, ensure_data_loaded
 from ..utils.expression_ctx import WavesCharRank, get_waves_char_rank
 from ..utils.char_info_utils import get_all_roleid_detail_info_int
@@ -88,6 +87,38 @@ async def get_all_roleid_detail_info(
             return all_role_detail
 
 
+async def _load_char_assets(display_rank, all_role_detail):
+    char_assets = []
+    for _rank in display_rank:
+        role_detail: RoleDetailData = all_role_detail[_rank.roleId]
+        role_avatar = await draw_pic(role_detail.role.roleId)
+        role_attribute = await get_attribute(
+            role_detail.role.attributeName,
+            is_simple=True,  # type: ignore
+        )
+        skill_imgs = []
+        for _skill in role_detail.get_skill_list():
+            if _skill.skill.type in ["延奏技能", "谐度破坏"]:
+                skill_imgs.append(None)
+                continue
+            skill_imgs.append(
+                await get_skill_img(role_detail.role.roleId, _skill.skill.name, _skill.skill.iconUrl)
+            )
+        weaponData: WeaponData = role_detail.weaponData
+        weapon_icon = await get_square_weapon(weaponData.weapon.weaponId)
+        char_assets.append(
+            {
+                "rank": _rank,
+                "role_detail": role_detail,
+                "role_avatar": role_avatar,
+                "role_attribute": role_attribute,
+                "skill_imgs": skill_imgs,
+                "weapon_icon": weapon_icon,
+            }
+        )
+    return char_assets
+
+
 async def draw_char_list_img(
     uid: str,
     ev: Event,
@@ -98,17 +129,12 @@ async def draw_char_list_img(
     star_filter: Optional[str] = None,
     col: Optional[int] = None,
 ) -> Union[str, bytes]:
-    is_self_ck, ck = await waves_api.get_ck_result(user_waves_id, user_id, ev.bot_id)
-    if not ck:
-        return error_reply(WAVES_CODE_102)
+    account_info, ck, _ = await base_info_cache.load_account_context(
+        uid, user_id, ev.bot_id, force_ck=is_refresh or is_peek, peek=is_peek
+    )
+    if isinstance(account_info, str):
+        return account_info
     user_pref = await get_hide_uid_pref(user_waves_id, user_id, ev.bot_id)
-
-    is_self_ck = is_self_ck and (uid == user_waves_id)
-
-    info = await base_info_cache.get_or_fetch_account_info(uid, ck)
-    if isinstance(info, str):
-        return info
-    account_info = info
 
     all_role_detail = await get_all_roleid_detail_info(
         ev,
@@ -146,34 +172,10 @@ async def draw_char_list_img(
     avatar = await draw_pic_with_ring(ev, is_peek)
 
     # 预取每个角色的图像资源 (仅展示的)
-    char_assets = []
-    for _rank in display_rank:
-        role_detail: RoleDetailData = all_role_detail[_rank.roleId]
-        role_avatar = await draw_pic(role_detail.role.roleId)
-        role_attribute = await get_attribute(
-            role_detail.role.attributeName,
-            is_simple=True,  # type: ignore
-        )
-        skill_imgs = []
-        for _skill in role_detail.get_skill_list():
-            if _skill.skill.type in ["延奏技能", "谐度破坏"]:
-                skill_imgs.append(None)
-                continue
-            skill_imgs.append(
-                await get_skill_img(role_detail.role.roleId, _skill.skill.name, _skill.skill.iconUrl)
-            )
-        weaponData: WeaponData = role_detail.weaponData
-        weapon_icon = await get_square_weapon(weaponData.weapon.weaponId)
-        char_assets.append(
-            {
-                "rank": _rank,
-                "role_detail": role_detail,
-                "role_avatar": role_avatar,
-                "role_attribute": role_attribute,
-                "skill_imgs": skill_imgs,
-                "weapon_icon": weapon_icon,
-            }
-        )
+    char_assets = await asyncio.to_thread(
+        asyncio.run,
+        _load_char_assets(display_rank, all_role_detail),
+    )
 
     ensure_data_loaded()
     all_up_num = 0

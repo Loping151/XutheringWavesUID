@@ -1,4 +1,5 @@
 import copy
+import asyncio
 from typing import Dict, List
 from pathlib import Path
 
@@ -170,20 +171,22 @@ async def calc_develop_cost(
     if not refresh_data.success:
         return "养成刷新失败", ignored_names
 
+    online_list_role, online_list_weapon, owned_role = await asyncio.gather(
+        waves_api.get_online_list_role(token),
+        waves_api.get_online_list_weapon(token),
+        waves_api.get_owned_role_info(uid, token),
+    )
     # 获取所有角色
-    online_list_role = await waves_api.get_online_list_role(token)
     if not online_list_role.success or isinstance(online_list_role.data, str):
         return online_list_role.throw_msg(), ignored_names
     online_list_role_model = OnlineRoleList.model_validate(online_list_role.data)
     online_role_map = {str(i.roleId): i for i in online_list_role_model}
     # 获取所有武器
-    online_list_weapon = await waves_api.get_online_list_weapon(token)
     if not online_list_weapon.success or isinstance(online_list_weapon.data, str):
         return online_list_weapon.throw_msg(), ignored_names
     online_list_weapon_model = OnlineWeaponList.model_validate(online_list_weapon.data)
     online_weapon_map = {str(i.weaponId): i for i in online_list_weapon_model}
     # 获取拥有的角色
-    owned_role = await waves_api.get_owned_role_info(uid, token)
     if not owned_role.success or isinstance(owned_role.data, str):
         return owned_role.throw_msg(), ignored_names
     owned_char_info = OwnedRoleInfoResponse.model_validate(owned_role.data)

@@ -1,4 +1,5 @@
 from ..wutheringwaves_config import PREFIX
+import asyncio
 from typing import List, Tuple
 from io import BytesIO
 from pathlib import Path
@@ -128,15 +129,17 @@ async def draw_explore_img(ev: Event, uid: str, user_id: str):
     if not ck:
         return hint.error_reply(WAVES_CODE_102)
     user_pref = await get_hide_uid_pref(uid, user_id, ev.bot_id)
+    account_info, explore_data = await asyncio.gather(
+        waves_api.get_base_info(uid, ck),
+        waves_api.get_explore_data(uid, ck),
+    )
     # 账户数据
-    account_info = await waves_api.get_base_info(uid, ck)
     if not account_info.success:
         return account_info.throw_msg()
     if not account_info.data:
         return f"用户未展示数据，请尝试【{PREFIX}登录】"
     account_info = AccountBaseInfo.model_validate(account_info.data)
 
-    explore_data = await waves_api.get_explore_data(uid, ck)
     if not explore_data.success:
         return explore_data.throw_msg()
     explore_data = ExploreList.model_validate(explore_data.data)

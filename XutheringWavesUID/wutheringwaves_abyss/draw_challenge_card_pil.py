@@ -1,4 +1,5 @@
 from ..wutheringwaves_config import PREFIX
+import asyncio
 from typing import Union
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
@@ -48,8 +49,12 @@ async def draw_challenge_img(ev: Event, uid: str, user_id: str) -> Union[bytes, 
         return error_reply(WAVES_CODE_102)
     user_pref = await get_hide_uid_pref(uid, user_id, ev.bot_id)
 
+    challenge_data, account_info, role_info = await asyncio.gather(
+        waves_api.get_challenge_data(uid, ck),
+        waves_api.get_base_info(uid, ck),
+        waves_api.get_role_info(uid, ck),
+    )
     # 全息数据
-    challenge_data = await waves_api.get_challenge_data(uid, ck)
     if not challenge_data.success:
         return challenge_data.throw_msg()
 
@@ -61,7 +66,6 @@ async def draw_challenge_img(ev: Event, uid: str, user_id: str) -> Union[bytes, 
         return ERROR_OPEN
 
     # 账户数据
-    account_info = await waves_api.get_base_info(uid, ck)
     if not account_info.success:
         return account_info.throw_msg()
     if not account_info.data:
@@ -69,7 +73,6 @@ async def draw_challenge_img(ev: Event, uid: str, user_id: str) -> Union[bytes, 
     account_info = AccountBaseInfo.model_validate(account_info.data)
 
     # 共鸣者信息
-    role_info = await waves_api.get_role_info(uid, ck)
     if not role_info.success:
         return role_info.throw_msg()
 
@@ -78,7 +81,7 @@ async def draw_challenge_img(ev: Event, uid: str, user_id: str) -> Union[bytes, 
     num = len(challenge_data.challengeInfo)
     a = num // 2 + (0 if num % 2 == 0 else 1)
     h = 300 + a * 260 + 50
-    card_img = get_waves_bg(1560, h, "bg8")
+    card_img = await asyncio.to_thread(get_waves_bg, 1560, h, "bg8")
 
     # 基础信息 名字 特征码
     base_info_bg = draw_base_info_bg(

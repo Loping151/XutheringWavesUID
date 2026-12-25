@@ -1,4 +1,5 @@
 from ..wutheringwaves_config import PREFIX
+import asyncio
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -84,7 +85,10 @@ async def draw_poker_img(ev: Event, uid: str, user_id: str):
         return error_reply(WAVES_CODE_102)
     user_pref = await get_hide_uid_pref(uid, user_id, ev.bot_id)
 
-    moreActivity = await waves_api.get_more_activity(uid, ck)
+    moreActivity, account_info = await asyncio.gather(
+        waves_api.get_more_activity(uid, ck),
+        waves_api.get_base_info(uid, ck),
+    )
     if not moreActivity.success:
         return moreActivity.throw_msg()
 
@@ -94,7 +98,6 @@ async def draw_poker_img(ev: Event, uid: str, user_id: str):
         return "暂无牌局数据，可能活动已关闭或接口返回空"
 
     # 账户数据
-    account_info = await waves_api.get_base_info(uid, ck)
     if not account_info.success:
         return account_info.throw_msg()
     if not account_info.data:

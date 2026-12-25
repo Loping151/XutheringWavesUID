@@ -31,6 +31,7 @@ from .pagination import (
     group_rank_empty_page_message,
     paginate_group_rank,
 )
+from ._permissions import get_rank_token_condition
 from ..utils.api.model import SlashDetail
 from ..utils.api.wwapi import (
     GET_SLASH_RANK_URL,
@@ -39,7 +40,7 @@ from ..utils.api.wwapi import (
     SlashRankItem,
 )
 from ..utils.ascension.char import get_char_model
-from ..utils.database.models import WavesBind, WavesUser
+from ..utils.database.models import WavesBind
 from ..utils.resource.constant import (
     SPECIAL_CHAR_INT_ALL,
     NORMAL_LIST_IDS,
@@ -67,27 +68,6 @@ from ..wutheringwaves_abyss.period import (
 )
 from ..utils.resource.RESOURCE_PATH import SLASH_PATH, PLAYER_PATH
 from ..wutheringwaves_abyss.draw_slash_card import COLOR_QUALITY
-
-
-async def get_endless_rank_token_condition(ev) -> Tuple[bool, Dict[Tuple[str, str], str]]:
-    """检查无尽排行的权限配置，并返回登录用户映射"""
-    tokenLimitFlag = False
-    wavesTokenUsersMap: Dict[Tuple[str, str], str] = {}
-
-    # 群组 不限制token
-    WavesRankNoLimitGroup = WutheringWavesConfig.get_config("WavesRankNoLimitGroup").data
-    if ev.group_id and WavesRankNoLimitGroup and ev.group_id in WavesRankNoLimitGroup:
-        return tokenLimitFlag, wavesTokenUsersMap
-
-    # 群组 自定义的 + 全局 主人定义的
-    WavesRankUseTokenGroup = WutheringWavesConfig.get_config("WavesRankUseTokenGroup").data
-    RankUseToken = WutheringWavesConfig.get_config("RankUseToken").data
-    if (ev.group_id and WavesRankUseTokenGroup and ev.group_id in WavesRankUseTokenGroup) or RankUseToken:
-        wavesTokenUsers = await WavesUser.get_waves_all_user()
-        wavesTokenUsersMap = {(w.user_id, w.uid): w.cookie for w in wavesTokenUsers}
-        tokenLimitFlag = True
-
-    return tokenLimitFlag, wavesTokenUsersMap
 
 
 TEXT_PATH = Path(__file__).parent / "texture2d"
@@ -166,7 +146,7 @@ async def draw_all_slash_rank_card(bot: Bot, ev: Event, page: int = 1):
     total_height = header_height + item_spacing * char_list_len + footer_height
 
     # 创建带背景的画布 - 使用bg9
-    card_img = get_waves_bg(width, total_height, "bg9")
+    card_img = await asyncio.to_thread(get_waves_bg, width, total_height, "bg9")
 
     # title
     title_bg = Image.open(TEXT_PATH / "slash.jpg")
@@ -464,7 +444,7 @@ async def draw_slash_rank_list(bot: Bot, ev: Event, page: int = 1):
     logger.info(f"[鸣潮·冥海排行] 群排行 start: {start_time}")
 
     # 检查权限配置
-    tokenLimitFlag, wavesTokenUsersMap = await get_endless_rank_token_condition(ev)
+    tokenLimitFlag, wavesTokenUsersMap = await get_rank_token_condition(ev)
 
     # 获取群里的所有用户
     users = await WavesBind.get_group_all_uid(ev.group_id)
@@ -477,7 +457,10 @@ async def draw_slash_rank_list(bot: Bot, ev: Event, page: int = 1):
         msg.append("")
         return "\n".join(msg)
 
-    rankInfoList = await get_all_slash_rank_info(list(users), tokenLimitFlag, wavesTokenUsersMap)
+    rankInfoList = await asyncio.to_thread(
+        asyncio.run,
+        get_all_slash_rank_info(list(users), tokenLimitFlag, wavesTokenUsersMap),
+    )
     if len(rankInfoList) == 0:
         msg = []
         msg.append(f"[鸣潮] 群【{ev.group_id}】暂无无尽排行数据")
@@ -526,7 +509,7 @@ async def draw_slash_rank_list(bot: Bot, ev: Event, page: int = 1):
     total_height = header_height + item_spacing * len(rankInfoList_display) + footer_height
 
     # 创建带背景的画布
-    card_img = get_waves_bg(width, total_height, "bg9")
+    card_img = await asyncio.to_thread(get_waves_bg, width, total_height, "bg9")
 
     # title
     title_bg = Image.open(TEXT_PATH / "slash.jpg")

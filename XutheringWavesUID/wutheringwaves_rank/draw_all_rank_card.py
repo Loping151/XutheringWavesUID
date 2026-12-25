@@ -45,7 +45,6 @@ from ..utils.api.wwapi import (
     CardsRankRequest,
     CardsRankResponse,
 )
-from ..utils.waves_api import waves_api
 from ..utils.name_convert import alias_to_char_name, char_name_to_char_id
 from ..utils.ascension.char import get_char_model
 from ..utils.database.models import WavesBind
@@ -144,11 +143,9 @@ async def draw_all_rank_card(
     group_uids: Optional[list] = None,
     cond: RankCond = RankCond(),
 ) -> Union[str, bytes]:
-    is_self_ck = False
     self_uid = ""
     try:
-        self_uid = await WavesBind.get_uid_by_game(ev.user_id, ev.bot_id)
-        is_self_ck, ck = await waves_api.get_ck_result(self_uid, ev.user_id, ev.bot_id)
+        self_uid = await WavesBind.get_uid_by_game(ev.user_id, ev.bot_id) or ""
     except Exception:
         pass
     char_id = char_name_to_char_id(char)
@@ -229,7 +226,7 @@ async def draw_all_rank_card(
     modal_options = get_modal_options(int(char_id))
     text_bar_h = 170 if modal_options else 130
     h = title_h + totalNum * bar_star_h + text_bar_h + 80
-    card_img = get_custom_waves_bg(1300, h, "bg3")
+    card_img = await asyncio.to_thread(get_custom_waves_bg, 1300, h, "bg3")
 
     text_bar_img = Image.new("RGBA", (1300, text_bar_h), color=(0, 0, 0, 0))
     text_bar_draw = ImageDraw.Draw(text_bar_img)
@@ -400,7 +397,7 @@ async def draw_all_rank_card(
 
         # uid
         uid_color = "white"
-        if is_self_ck and self_uid == rank.waves_id:
+        if self_uid and self_uid == rank.waves_id:
             uid_color = RED
         if is_group:
             _uid_text = _mask_uid(rank.waves_id, rank.user_id)

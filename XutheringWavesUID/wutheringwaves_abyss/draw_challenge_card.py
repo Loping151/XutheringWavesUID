@@ -47,8 +47,11 @@ async def draw_challenge_img(ev: Event, uid: str, user_id: str) -> Union[bytes, 
             return error_reply(WAVES_CODE_102)
         user_pref = await get_hide_uid_pref(uid, user_id, ev.bot_id)
 
+        challenge_data, account_info_res = await asyncio.gather(
+            waves_api.get_challenge_data(uid, ck),
+            waves_api.get_base_info(uid, ck),
+        )
         # 全息数据
-        challenge_data = await waves_api.get_challenge_data(uid, ck)
         if not challenge_data.success:
             return challenge_data.throw_msg()
 
@@ -60,7 +63,6 @@ async def draw_challenge_img(ev: Event, uid: str, user_id: str) -> Union[bytes, 
             return ERROR_OPEN
 
         # 账户数据
-        account_info_res = await waves_api.get_base_info(uid, ck)
         if not account_info_res.success:
             return account_info_res.throw_msg()
         if not account_info_res.data:

@@ -1,6 +1,7 @@
 import textwrap
 import re
 import os
+import asyncio
 from typing import Dict, Optional, List, Union
 from pathlib import Path
 
@@ -176,7 +177,7 @@ async def draw_char_forte_pil(char_id: str):
     # Parse and draw forte
     forte_img = await parse_char_forte_data(data, str(char_id))
 
-    card_img = get_waves_bg(1000, char_bg.size[1] + forte_img.size[1] + 50, "bg6")
+    card_img = await asyncio.to_thread(get_waves_bg, 1000, char_bg.size[1] + forte_img.size[1] + 50, "bg6")
 
     char_bg.alpha_composite(char_pic, (0, -100))
     char_bg.alpha_composite(char_stats, (580, 340))
@@ -459,7 +460,7 @@ async def draw_char_skill_pil(char_id: str):
     # 技能
     char_skill = await parse_char_skill(char_model.skillTree)
 
-    card_img = get_waves_bg(1000, char_bg.size[1] + char_skill.size[1] + 50, "bg6")
+    card_img = await asyncio.to_thread(get_waves_bg, 1000, char_bg.size[1] + char_skill.size[1] + 50, "bg6")
 
     char_bg.alpha_composite(char_pic, (0, -100))
     char_bg.alpha_composite(char_stats, (580, 340))
@@ -498,7 +499,7 @@ async def draw_char_chain_pil(char_id: str):
     # 命座
     char_chain = await parse_char_chain(char_model.chains)
 
-    card_img = get_waves_bg(1000, char_bg.size[1] + char_chain.size[1] + 50, "bg6")
+    card_img = await asyncio.to_thread(get_waves_bg, 1000, char_bg.size[1] + char_chain.size[1] + 50, "bg6")
 
     char_bg.alpha_composite(char_pic, (0, -100))
     char_bg.alpha_composite(char_stats, (580, 340))

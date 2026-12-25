@@ -3,12 +3,41 @@
 原本在 darw_rank_card / draw_rank_list_card / draw_gacha_rank_card 各复制一份。
 """
 import time
-import asyncio
 from typing import Dict, List, Optional, Tuple
 
+from sqlmodel import col, or_, null, select
+
 from ..utils.database.models import WavesBind, WavesUser, WavesUserActivity
+from ..utils.database._session import with_read_session
 from core_kuro.api import KuroConfig
 from ..wutheringwaves_config import WutheringWavesConfig
+
+
+@with_read_session
+async def _get_token_users_map(cls, session, group_id) -> Dict[Tuple[str, str], str]:
+    members = select(WavesBind.user_id).where(col(WavesBind.group_id).contains(group_id))
+    sql = select(cls.user_id, cls.uid, cls.cookie).where(
+        col(cls.user_id).in_(members),
+        or_(col(cls.status) == null(), col(cls.status) == ""),
+        col(cls.cookie) != null(),
+        col(cls.cookie) != "",
+    )
+    result = await session.execute(sql)
+    return {(user_id, uid): cookie for user_id, uid, cookie in result.all()}
+
+
+@with_read_session
+async def _get_last_active_map(cls, session, user_ids) -> Dict[Tuple[str, str, str], Optional[int]]:
+    sql = (
+        select(cls.user_id, cls.bot_id, cls.bot_self_id, cls.last_active_time)
+        .where(col(cls.user_id).in_(user_ids))
+        .order_by(cls.id)
+    )
+    result = await session.execute(sql)
+    last_active: Dict[Tuple[str, str, str], Optional[int]] = {}
+    for user_id, bot_id, bot_self_id, last_active_time in result.all():
+        last_active.setdefault((user_id, bot_id, bot_self_id or ""), last_active_time)
+    return last_active
 
 
 async def get_rank_token_condition(ev) -> Tuple[bool, Dict[Tuple[str, str], str]]:
@@ -28,8 +57,7 @@ async def get_rank_token_condition(ev) -> Tuple[bool, Dict[Tuple[str, str], str]
     WavesRankUseTokenGroup = WutheringWavesConfig.get_config("WavesRankUseTokenGroup").data
     RankUseToken = WutheringWavesConfig.get_config("RankUseToken").data
     if (ev.group_id and WavesRankUseTokenGroup and ev.group_id in WavesRankUseTokenGroup) or RankUseToken:
-        wavesTokenUsers = await WavesUser.get_waves_all_user()
-        wavesTokenUsersMap = {(w.user_id, w.uid): w.cookie for w in wavesTokenUsers}
+        wavesTokenUsersMap = await _get_token_users_map(WavesUser, ev.group_id)
         tokenLimitFlag = True
 
     return tokenLimitFlag, wavesTokenUsersMap
@@ -51,33 +79,16 @@ async def filter_active_group_users(
     if not users or not active_days:
         return users
 
-    fallback_platform = bot_id
-    fallback_bot_self_id = bot_self_id or ""
-    user_pairs = {
-        (user.user_id, user.bot_id or fallback_platform, fallback_bot_self_id)
-        for user in users
-        if user.user_id
-    }
-    if not user_pairs:
-        return []
+    self_id = bot_self_id or ""
+    user_ids = {user.user_id for user in users if user.user_id}
+    last_active = await _get_last_active_map(WavesUserActivity, user_ids)
+    threshold_time = int(time.time()) - active_days * 24 * 60 * 60
 
-    semaphore = asyncio.Semaphore(50)
-
-    async def check(user_id: str, platform: str, check_bot_self_id: str):
-        async with semaphore:
-            try:
-                last_active_time = await WavesUserActivity.get_user_last_active_time(
-                    user_id, platform, check_bot_self_id
-                )
-                current_time = int(time.time())
-                threshold_time = current_time - (active_days * 24 * 60 * 60)
-                is_active = last_active_time is not None and last_active_time >= threshold_time
-            except Exception:
-                is_active = False
-            return user_id, is_active
-
-    results = await asyncio.gather(
-        *(check(uid, plat, sid) for uid, plat, sid in user_pairs)
-    )
-    active_user_ids = {uid for uid, is_active in results if is_active}
+    active_user_ids = set()
+    for user in users:
+        key = (user.user_id, user.bot_id or bot_id, self_id)
+        if key not in last_active:
+            key = (user.user_id, self_id, "")
+        if (last_active.get(key) or 0) >= threshold_time:
+            active_user_ids.add(user.user_id)
     return [user for user in users if user.user_id in active_user_ids]

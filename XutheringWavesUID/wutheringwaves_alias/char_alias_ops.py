@@ -1,4 +1,5 @@
 import json
+import asyncio
 from typing import Dict, List, Union
 
 from gsuid_core.bot import msgjson
@@ -128,7 +129,7 @@ async def char_alias_list(char_name: str) -> Union[str, bytes]:
         try:
             logger.debug(f"[鸣潮·别名] 正在渲染角色【{std_char_name}】的别名列表...")
 
-            bg_img = get_custom_waves_bg(bg="bg12", crop=False)
+            bg_img = await asyncio.to_thread(get_custom_waves_bg, bg="bg12", crop=False)
             bg_url = pil_to_b64(bg_img, quality=75)
 
             # 准备模板数据

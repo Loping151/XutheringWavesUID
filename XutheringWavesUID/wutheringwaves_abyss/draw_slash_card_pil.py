@@ -1,4 +1,5 @@
 import time
+import asyncio
 from typing import Union
 from pathlib import Path
 
@@ -127,8 +128,11 @@ async def draw_slash_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
             if layer.isdigit() and 1 <= int(layer) <= 12:
                 challengeIds = [int(layer)]
 
+    slash_detail, account_info = await asyncio.gather(
+        get_slash_data(uid, ck, is_self_ck, peek),
+        waves_api.get_base_info(uid, ck),
+    )
     # 冥海数据
-    slash_detail: Union[SlashDetail, str] = await get_slash_data(uid, ck, is_self_ck, peek)
     if isinstance(slash_detail, str):
         return slash_detail
 
@@ -155,7 +159,6 @@ async def draw_slash_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
         return SLASH_ERROR_MESSAGE_NO_DATA
 
     # 账户数据
-    account_info = await waves_api.get_base_info(uid, ck)
     if not account_info.success:
         return account_info.throw_msg()
     if not account_info.data:
@@ -170,7 +173,7 @@ async def draw_slash_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
     CHALLENGE_SPACING = 30
 
     h = footer_h + card_h + (info_h + title_h + CHALLENGE_SPACING) * len(query_challenge_ids) - CHALLENGE_SPACING
-    card_img = get_waves_bg(1100, h, "bg9")
+    card_img = await asyncio.to_thread(get_waves_bg, 1100, h, "bg9")
 
     # 绘制个人信息
     base_info_bg = draw_base_info_bg(

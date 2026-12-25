@@ -184,12 +184,14 @@ async def process_uid(uid, ev, period_param: Optional[Union[int, str]]) -> Optio
         hint = _build_usage_hint(period_list)
         return MSG_NO_PERIOD.format(uid, period_param, hint)
 
-    period_detail = await waves_api.get_period_detail(period_type, period_node.index, uid, ck)
+    period_detail, account_info = await asyncio.gather(
+        waves_api.get_period_detail(period_type, period_node.index, uid, ck),
+        waves_api.get_base_info(uid, ck),
+    )
     if not period_detail.success or not period_detail.data:
         return None
     period_detail = PeriodDetail.model_validate(period_detail.data)
 
-    account_info = await waves_api.get_base_info(uid, ck)
     if not account_info.success or not account_info.data:
         return None
     account_info = AccountBaseInfo.model_validate(account_info.data)

@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional
 from pathlib import Path
 
@@ -62,8 +63,15 @@ async def draw_role_img(uid: str, ck: str, ev: Event):
     #     return game_info
     # game_info = KuroRoleInfo(**game_info)
 
+    role_info, account_info, calabash_data, skin_resp, motor_resp = await asyncio.gather(
+        waves_api.get_role_info(uid, ck),
+        waves_api.get_base_info(uid, ck),
+        waves_api.get_calabash_data(uid, ck),
+        waves_api.get_skin_data(uid, ck),
+        waves_api.get_motor_data(uid, ck),
+        return_exceptions=True,
+    )
     # 共鸣者信息
-    role_info = await waves_api.get_role_info(uid, ck)
     if not role_info.success:
         return role_info.throw_msg()
 
@@ -75,7 +83,6 @@ async def draw_role_img(uid: str, ck: str, ev: Event):
     role_info.roleList.sort(key=lambda i: (i.level, i.starLevel, i.roleId), reverse=True)
 
     # 账户数据
-    account_info = await waves_api.get_base_info(uid, ck)
     if not account_info.success:
         return account_info.throw_msg()
     if not account_info.data:
@@ -83,7 +90,6 @@ async def draw_role_img(uid: str, ck: str, ev: Event):
     account_info = AccountBaseInfo.model_validate(account_info.data)
 
     # 数据坞
-    calabash_data = await waves_api.get_calabash_data(uid, ck)
     if not calabash_data.success:
         return calabash_data.throw_msg()
     calabash_data = CalabashData.model_validate(calabash_data.data)
@@ -107,7 +113,6 @@ async def draw_role_img(uid: str, ck: str, ev: Event):
 
         # 服饰数量(共鸣者服饰 quality>3) + 饰品数量, 失败不影响卡片
         try:
-            skin_resp = await waves_api.get_skin_data(uid, ck)
             if skin_resp.success:
                 skin_data = SkinData.model_validate(skin_resp.data)
                 costume_num = sum(1 for s in skin_data.roleSkinList if (s.quality or 0) > 3)
@@ -118,7 +123,6 @@ async def draw_role_img(uid: str, ck: str, ev: Event):
 
         # 摩托等级
         try:
-            motor_resp = await waves_api.get_motor_data(uid, ck)
             if motor_resp.success:
                 motor_data = MotorData.model_validate(motor_resp.data)
                 base_info_value_list.append({"key": "摩托等级", "value": f"{motor_data.motorLevel}"})

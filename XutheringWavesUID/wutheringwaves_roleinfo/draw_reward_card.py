@@ -61,8 +61,11 @@ async def _draw_reward_pil_fallback(
 async def calculate_score(uid: str, ck: str) -> Optional[Dict]:
     """计算用户积分"""
 
+    role_info_res, account_info_res = await asyncio.gather(
+        waves_api.get_role_info(uid, ck),
+        waves_api.get_base_info(uid, ck),
+    )
     # 获取角色列表
-    role_info_res = await waves_api.get_role_info(uid, ck)
     if not role_info_res.success:
         return None
 
@@ -72,7 +75,6 @@ async def calculate_score(uid: str, ck: str) -> Optional[Dict]:
         return None
 
     # 获取基础信息
-    account_info_res = await waves_api.get_base_info(uid, ck)
     if not account_info_res.success:
         return None
     if not account_info_res.data:

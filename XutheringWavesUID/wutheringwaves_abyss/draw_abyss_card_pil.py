@@ -1,3 +1,4 @@
+import asyncio
 from typing import Union
 from pathlib import Path
 
@@ -92,8 +93,12 @@ async def draw_abyss_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
     elif "实验" in text or "实验" in command:
         difficultyName = "实验区"
 
+    account_info, role_info_res, abyss_data = await asyncio.gather(
+        waves_api.get_base_info(uid, ck),
+        waves_api.get_role_info(uid, ck),
+        get_abyss_data(uid, ck, is_self_ck, peek),
+    )
     # 账户数据
-    account_info = await waves_api.get_base_info(uid, ck)
     if not account_info.success:
         return account_info.throw_msg()
     if not account_info.data:
@@ -101,7 +106,6 @@ async def draw_abyss_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
     account_info = AccountBaseInfo.model_validate(account_info.data)
 
     # 共鸣者信息
-    role_info_res = await waves_api.get_role_info(uid, ck)
     role_info_list = []
     if role_info_res.success and role_info_res.data:
         try:
@@ -111,7 +115,6 @@ async def draw_abyss_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
             pass
 
     # 深塔
-    abyss_data = await get_abyss_data(uid, ck, is_self_ck, peek)
     if isinstance(abyss_data, str) or not abyss_data:
         return abyss_data
     if not abyss_data.isUnlock:
@@ -139,7 +142,7 @@ async def draw_abyss_img(ev: Event, uid: str, user_id: str, peek: bool = False) 
     frameHigh = sum([len(i.floorList) * 141 + 90 + 50 for i in needAbyss.towerAreaList if i.floorList]) + 100 + 50
 
     h = frameHigh + 220
-    card_img = get_waves_bg(950, h, "bg4")
+    card_img = await asyncio.to_thread(get_waves_bg, 950, h, "bg4")
 
     # 基础信息 名字 特征码
     base_info_bg = draw_base_info_bg(

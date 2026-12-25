@@ -265,7 +265,10 @@ async def draw_rank_list(bot: Bot, ev: Event, threshold: int = 175) -> Union[str
         msg.append("")
         return "\n".join(msg)
 
-    rankInfoList = await get_all_rank_list_info(list(users), threshold, tokenLimitFlag, wavesTokenUsersMap)
+    rankInfoList = await asyncio.to_thread(
+        asyncio.run,
+        get_all_rank_list_info(list(users), threshold, tokenLimitFlag, wavesTokenUsersMap),
+    )
     if len(rankInfoList) == 0:
         msg = []
         msg.append(f"[鸣潮] 群【{ev.group_id}】暂无练度排行数据")
@@ -325,7 +328,7 @@ async def draw_rank_list(bot: Bot, ev: Event, threshold: int = 175) -> Union[str
     total_height = header_height + text_bar_height + item_spacing * char_list_len + footer_height
 
     # 创建带背景的画布
-    card_img = get_custom_waves_bg(width, total_height, "bg9")
+    card_img = await asyncio.to_thread(get_custom_waves_bg, width, total_height, "bg9")
 
     text_bar_img = Image.new("RGBA", (width, 140), color=(0, 0, 0, 0))
     text_bar_draw = ImageDraw.Draw(text_bar_img)
