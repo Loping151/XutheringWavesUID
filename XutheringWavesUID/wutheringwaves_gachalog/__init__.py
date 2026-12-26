@@ -12,7 +12,6 @@ from gsuid_core.data_store import get_res_path
 from gsuid_core.logger import logger
 
 from ..utils.single_flight import SingleFlightLock
-from ..utils.database.waves_gacha_cloud import WavesGachaCloud
 from ..utils.util import hide_uid, refresh_aliases, get_hide_uid_pref
 from ..utils.char_info_utils import UID_END, UID_PRE
 from .merge_utils import GachaMergeError
@@ -400,7 +399,7 @@ async def pull_cloud_gacha(bot: Bot, ev: Event, uid: str, record_id: str):
 
 @sv_update_gacha_log.on_fullmatch(refresh_aliases(("抽卡记录", "抽卡記錄", "抽卡纪录", "抽卡数据", "抽卡链接", "抽卡")), block=True)
 async def update_gacha_log_by_cloud(bot: Bot, ev: Event):
-    from ..wutheringwaves_login.cloud_login import fetch_cloud_record_id
+    from ..wutheringwaves_login.cloud_login import select_cloud_record, fetch_cloud_record_id
 
     at_sender = True if ev.group_id else False
 
@@ -412,7 +411,7 @@ async def update_gacha_log_by_cloud(bot: Bot, ev: Event):
 
     user_pref = await get_hide_uid_pref(uid, ev.user_id, ev.bot_id)
 
-    record = await WavesGachaCloud.select_record(ev.user_id, ev.bot_id, uid)
+    record = await select_cloud_record(ev.user_id, ev.bot_id, uid)
     if not record:
         return await bot.send(
             (" " if at_sender else "")
@@ -421,7 +420,11 @@ async def update_gacha_log_by_cloud(bot: Bot, ev: Event):
             at_sender=at_sender,
         )
 
-    record_id = await fetch_cloud_record_id(ev.user_id, ev.bot_id, uid)
+    record_id = await fetch_cloud_record_id(record.user_id, record.bot_id, uid)
+    if not record_id:
+        latest = await select_cloud_record(ev.user_id, ev.bot_id, uid)
+        if latest and latest.id != record.id:
+            record_id = await fetch_cloud_record_id(latest.user_id, latest.bot_id, uid)
     if not record_id:
         return await bot.send(
             (" " if at_sender else "")

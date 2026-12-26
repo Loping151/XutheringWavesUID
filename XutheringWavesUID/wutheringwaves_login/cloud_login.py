@@ -13,6 +13,7 @@ from ..utils.database.models import WavesBind
 from ..utils.database.waves_gacha_cloud import WavesGachaCloud
 from ..utils.download_utils import import_after_build_copy
 from ..utils.util import get_hide_uid_pref, hide_uid
+from ..utils.waves_api import waves_api
 from ..wutheringwaves_config import PREFIX
 import sys
 from core_kuro.api import config, cloud_login_entry as cloud_login_entry
@@ -41,6 +42,18 @@ def _cloud_api():
 
 
 # ===== 复用续期（DB 薄封装，请求链在 cloud_api）=================
+async def select_cloud_record(
+    user_id: str, bot_id: str, uid: str
+) -> Optional[WavesGachaCloud]:
+    """自己没有有效记录时，改用同 uid 最近一份有效的。"""
+    own = await WavesGachaCloud.select_record(user_id, bot_id, uid)
+    if own and own.is_valid:
+        return own
+    if await waves_api.get_self_waves_ck(uid, user_id, bot_id):
+        return await WavesGachaCloud.select_latest_valid_by_uid(uid) or own
+    return own
+
+
 async def fetch_cloud_record_id(
     user_id: str, bot_id: str, uid: str
 ) -> Optional[str]:
