@@ -49,8 +49,9 @@ async def select_cloud_record(
     own = await WavesGachaCloud.select_record(user_id, bot_id, uid)
     if own and own.is_valid:
         return own
-    if await waves_api.get_self_waves_ck(uid, user_id, bot_id):
-        return await WavesGachaCloud.select_latest_valid_by_uid(uid) or own
+    latest = await WavesGachaCloud.select_latest_valid_by_uid(uid)
+    if latest and await waves_api.get_self_waves_ck(uid, user_id, bot_id):
+        return latest
     return own
 
 
