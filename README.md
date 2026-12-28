@@ -15,10 +15,10 @@
 <details>
   <summary>用例</summary>
   <p align="center">
-    <img src="https://img.nga.178.com/attachments/mon_202511/30/nqQ1aq-2wfzKwT1kSc6-80.jpg" alt="示例图" width="480" />
-    <img src="https://img.nga.178.com/attachments/mon_202511/30/nqQ1aq-cqzxZjT1kShs-1ey.jpg" alt="示例图" width="480" />
-    <img src="https://img.nga.178.com/attachments/mon_202511/30/nqQ1aq-leszKqToS5j-cn.jpg" alt="示例图" width="480" />
-    <img src="https://img.nga.178.com/attachments/mon_202511/30/nqQ1aq-l5caZiT1kShs-1ey.jpg" alt="示例图" width="480" />
+    <img src="./assets/readme/analysis1.webp" alt="示例图" width="480" />
+    <img src="./assets/readme/analysis2.webp" alt="示例图" width="480" />
+    <img src="./assets/readme/analysis3.webp" alt="示例图" width="480" />
+    <img src="./assets/readme/analysis4.webp" alt="示例图" width="480" />
   </p>
 </details><br>
 
@@ -49,6 +49,23 @@ git clone https://github.com/Loping151/XutheringWavesUID.git
 - 除了总排行，插件本体功能是否有其他内容需要申请：
 
     无。评分与主插件可共用一个 token，也可脱离主插件独立使用。
+
+## 丨功能示例
+
+发送 `ww帮助` 查看全部功能：
+
+<p align="center">
+  <img src="./assets/readme/help.webp" alt="ww帮助" width="480" />
+</p>
+
+<details>
+  <summary>角色面板、活动日历、共鸣链</summary>
+  <p align="center">
+    <img src="./assets/readme/panel.webp" alt="ww达妮娅极限面板" width="28%" />
+    <img src="./assets/readme/calendar.webp" alt="ww日历" width="40%" />
+    <img src="./assets/readme/chain.webp" alt="ww达妮娅共鸣链" width="28%" />
+  </p>
+</details><br>
 
 ## 丨网页面板/背景图编辑器
 
