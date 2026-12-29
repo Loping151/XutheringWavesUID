@@ -32,6 +32,7 @@ from ..utils.name_convert import easy_id_to_name, alias_to_char_name, char_name_
 from ..utils.api.wwapi import ONE_RANK_URL, OneRankRequest, OneRankResponse
 from ..utils.damage.abstract import DamageRankRegister, TeamDetailRegister, DamageDetailRegister, ScoreDetailRegister
 from ..utils.damage.team import team_damage_detail
+from ..utils.damage.env_buff import ENV_TITLE, apply_env_buffs
 from ..utils.score import get_panel_score_grade
 from ..utils.expression_ctx import (
     builtin_calc_temp,
@@ -79,9 +80,11 @@ from ..utils.calculate import (
 )
 from ..utils.fonts.waves_fonts import (
     draw_text_with_fallback,
+    fit_text,
     text_width_with_emoji_fallback,
     waves_font_origin,
     waves_font_12,
+    waves_font_14,
     waves_font_16,
     waves_font_18,
     waves_font_20,
@@ -91,9 +94,13 @@ from ..utils.fonts.waves_fonts import (
     waves_font_26,
     waves_font_28,
     waves_font_30,
+    waves_font_32,
+    waves_font_34,
     waves_font_36,
+    waves_font_38,
     waves_font_40,
     waves_font_42,
+    waves_font_44,
     waves_font_50,
 )
 from ..utils.image import (
@@ -139,13 +146,16 @@ _CJK_RE = re.compile(r"[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
 
 
 def _effect_rows(attr) -> List[tuple]:
-    """buff 列表, 敌人等级后补一行敌人防御; 持有队伍再列出各队友"""
+    """buff 列表, 敌人等级后补上敌人防御和环境增益; 持有队伍再列出各队友"""
     rows = [(e.element_msg, e.element_value) for e in attr.effect]
+    env = [row for row in rows if row[0] == ENV_TITLE]
+    rows = [row for row in rows if row[0] != ENV_TITLE]
     at = next((i + 1 for i, (name, _) in enumerate(rows) if name == "敌人等级"), 0)
     extra = []
     defense = getattr(attr, "enemy_defense", None)
     if defense is not None:
         extra.append(("敌人防御", f"{ENEMY_DEF_NAMES.get(attr.enemy_base_def, '')} {defense:g}".strip()))
+    extra.extend(env)
     for mate in (getattr(attr, "mates", None) or {}).values():
         msg = f"{mate.chain}链 {easy_id_to_name(str(mate.weapon_id))}{mate.reson}阶"
         if "energy_regen" in mate.stats:
@@ -304,6 +314,22 @@ def _template_tips(ph_1: Image.Image, calc_temp, locale: str, reserve_left: int 
     draw_text_with_fallback(draw, (_TEMPLATE_PAD, 50), label, "white", waves_font_24, "lm")
     draw_text_with_fallback(draw, (width - 50, 50), name, (255, 255, 0), font, "rm")
     return tips, right - width
+
+
+def _change_lines(draw: ImageDraw.ImageDraw, text: str, max_width: int) -> tuple:
+    """换装文字: 放不下先按词换行, 再缩字号, 最后截断。返回 (字体, 各行)。"""
+    words = re.findall(r"[^; ]+[; ]*", text)
+    lines: List[str] = []
+    for font, rows in ((waves_font_18, 2), (waves_font_16, 3), (waves_font_14, 3)):
+        lines = words[:1]
+        for word in words[1:]:
+            if draw.textlength(lines[-1] + word.rstrip(), font=font) > max_width:
+                lines.append(word)
+            else:
+                lines[-1] += word
+        if len(lines) <= rows:
+            return font, lines
+    return font, [*lines[: rows - 1], fit_text(draw, "".join(lines[rows - 1 :]), max_width, (font,))[1]]
 
 
 async def get_one_rank(item: OneRankRequest) -> Optional[OneRankResponse]:
@@ -510,13 +536,16 @@ async def ph_card_draw(
 
                 phantom_temp.alpha_composite(ph_bg, (40 + mi * 370, 100 + _PH_SHIFT + ni * 50))
 
-        reserve = 74 + text_width_with_emoji_fallback(change_command, waves_font_18) if change_command else 0
+        phantom_temp_text = ImageDraw.Draw(phantom_temp)
+        change_font, change_lines = _change_lines(phantom_temp_text, change_command, _TEMPLATE_RIGHT - 474)
+        reserve = 74 + max(text_width_with_emoji_fallback(x, change_font) for x in change_lines) if change_lines else 0
         ph_tips, tips_x = _template_tips(ph_1, calc.calc_temp, locale, reserve)
         phantom_temp.alpha_composite(ph_tips, (tips_x, 45 + _PH_SHIFT))
 
-        if change_command:
-            phantom_temp_text = ImageDraw.Draw(phantom_temp)
-            draw_text_with_fallback(phantom_temp_text, (50, 90 + _PH_SHIFT), f"{change_command}", SPECIAL_GOLD, waves_font_18, "lm")
+        line_h = change_font.size + 4
+        change_y = 90 + _PH_SHIFT - (len(change_lines) - 1) * line_h // 2
+        for i, line in enumerate(change_lines):
+            draw_text_with_fallback(phantom_temp_text, (50, change_y + i * line_h), line, SPECIAL_GOLD, change_font, "lm")
 
     # img.paste(phantom_temp, (0, 1320 + jineng_len), phantom_temp)
     return calc, phantom_temp, phantom_score
@@ -690,12 +719,19 @@ async def draw_fixed_img(
         roleName = "漂泊者"
     roleName = t(roleName, locale)
 
-    draw_text_with_shadow(
+    name_font, name_text = fit_text(
         char_fg_image,
         f"{roleName} Lv.{role_detail.role.level}",
+        440,
+        (waves_font_50, waves_font_44, waves_font_42, waves_font_40, waves_font_38,
+         waves_font_36, waves_font_34, waves_font_32, waves_font_30, waves_font_28),
+    )
+    draw_text_with_shadow(
+        char_fg_image,
+        name_text,
         285,
         867,
-        waves_font_50,
+        name_font,
         anchor="mm",
     )
 
@@ -897,6 +933,7 @@ async def draw_char_detail_img(
     damage_rows = []
     if isDraw and damageDetail and role_detail.phantomData and role_detail.phantomData.equipPhantomList:
         calc.damageAttribute = calc.card_sort_map_to_attribute(calc.role_card)
+        apply_env_buffs(calc.damageAttribute, enemy_detail.env_buffs)
         for damage_temp in damageDetail:
             damage_title = damage_temp["title"]
             damageAttributeTemp = copy.deepcopy(calc.damageAttribute)
@@ -913,6 +950,7 @@ async def draw_char_detail_img(
     if not isDraw and damageDetail and role_detail.phantomData and role_detail.phantomData.equipPhantomList:
         # 与列表渲染同一套过滤: 0值条目不渲染也不占编号
         calc.damageAttribute = calc.card_sort_map_to_attribute(calc.role_card)
+        apply_env_buffs(calc.damageAttribute, enemy_detail.env_buffs)
         seen = 0
         for damage_temp in damageDetail:
             damage_title = damage_temp["title"]

@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import List, Tuple, Optional
 
 from pydantic import Field, BaseModel
 
@@ -11,3 +11,4 @@ class EnemyDetailData(BaseModel):
     enemy_resistance: int = Field(default=10)  # 怪物抗性
     enemy_level: int = Field(default=90)  # 怪物等级
     enemy_base_def: Optional[int] = Field(default=None)  # 怪物1级防御, 不填按角色上线版本取
+    env_buffs: List[Tuple[str, float, str, str]] = Field(default_factory=list)  # 环境增益, 见 damage/env_buff.py

@@ -22,7 +22,9 @@ from ..utils.name_convert import (
 )
 from ..utils.ascension.char import get_char_model, ensure_data_loaded
 from ..utils.api.model_other import ENEMY_DEF_LEVELS, ENEMY_DEF_NAMES, EnemyDetailData
+from ..utils.damage.env_buff import EnvBuff, env_buff_text, take_env_buffs
 from ..utils.char_info_utils import UID_END, UID_PRE, get_all_role_detail_info_list, parse_skill_levels
+from ..utils.ascension.echo import split_same_echo
 from ..utils.ascension.sonata import WavesSonataResult, get_sonata_detail
 from ..utils.ascension.weapon import WavesWeaponResult, get_weapon_detail
 from ..utils.calc import resolve_node_state
@@ -124,6 +126,7 @@ class ReplaceEnemy:
         self.enemyLevel: str | None = None  # 敌人等级
         self.enemyResistance: str | None = None  # 敌人抗性
         self.enemyDef: str | None = None  # 敌人1级防御
+        self.envBuffs: List[EnvBuff] = []  # 环境增益
 
 
 class ReplaceModal:
@@ -172,6 +175,7 @@ def normalize_change_text(text: str) -> str:
     text = unicodedata.normalize("NFKC", text or "")[:MAX_CHANGE_LEN]
     text = re.sub(r"\[[^\]]*\]", " ", text)
     text = re.sub(r"[,、;。:|/]+", " ", text)
+    text = re.sub(r"(?i)(?:环境)?(?:buff|增益)", "环境", text)
     for src, dst in _TYPOS:
         text = text.replace(src, dst)
     for alias in _HUAN_ALIASES:
@@ -195,6 +199,7 @@ _KW_KIND = {
     "模态": "modal",
 }
 _KW_RE = re.compile("|".join(_KW_KIND))
+_ECHO_DMG_RE = re.compile(r"声骸(?:技能|伤害|加成|增伤|加深|最终)")  # 环境里的声骸伤害类型, 不是换声骸
 _HEAD_KW = (("个人信息", "角色"), ("面板", "角色"), ("信息", "角色"), ("怪", "敌人"))
 # 敌人防御: 带「档」的先取, 纯数值(防御1600/1600防御/防御0)等链/技能/谐振取完再取; 「换防御」「换3防御」仍是主词条
 _ENEMY_TIER_RE = re.compile(r"(?:(?:防御|防)\s*)?(?<![0-9])(?:[0-9]+|[一二三四五六七八九])\s*档(?:\s*(?:防御|防))?")
@@ -473,7 +478,10 @@ def _split_chunk(chunk: str) -> tuple[list[_Piece], bool]:
         if chunk.startswith(head) and not _KW_RE.match(chunk):
             chunk = kw + chunk[len(head) :]
             break
-    ms = list(_KW_RE.finditer(chunk))
+    ms: list[re.Match[str]] = []
+    for m in _KW_RE.finditer(chunk):
+        if not (ms and _KW_KIND[ms[-1].group()] == "enemy" and _ECHO_DMG_RE.match(chunk, m.start())):
+            ms.append(m)
     raw_lead = chunk[: ms[0].start()] if ms else chunk
     out = [_Piece(None, raw_lead.strip())] if raw_lead.strip() else []
     for i, m in enumerate(ms):
@@ -672,6 +680,9 @@ class ChangeParser:
                 self.unknown.append(name)
 
     def _parse_enemy(self, text: str) -> None:
+        text, buffs, unknown = take_env_buffs(text)
+        self.rr.enemy.envBuffs.extend(buffs)
+        self.unknown.extend(unknown)
         text = self._take_enemy_rest(text)
         base_def = parse_enemy_def(text)
         if base_def:
@@ -747,6 +758,7 @@ class ChangeParser:
                 rr.enemy.enemyLevel,
                 rr.enemy.enemyResistance,
                 rr.enemy.enemyDef,
+                rr.enemy.envBuffs,
                 rr.modal.modal,
             )
         )
@@ -802,6 +814,8 @@ class ChangeParser:
             enemy.append(f"防御{name}" if name else f"{rr.enemy.enemyDef}防")
         if enemy:
             segments.append(f"换敌人 {' '.join(enemy)}")
+        if rr.enemy.envBuffs:
+            segments.append(f"换环境 {' '.join(map(env_buff_text, rr.enemy.envBuffs))}")
         if rr.modal.modal:
             segments.append(f"换模态{rr.modal.modal}")
         return ";".join(segments)
@@ -857,7 +871,7 @@ async def change_role_detail(
     parser: ChangeParser = ChangeParser(change_list_regex, role_detail.role.roleName)
     parserResult: ReplaceResult = parser.rr
     if parser.unknown and not parser.has_changes():
-        return role_detail, f"[鸣潮] 没看懂要替换什么，可发送{PREFIX}替换帮助查看写法"
+        return role_detail, f"[鸣潮] 无法解析替换参数，请发送{PREFIX}替换帮助查看写法"
     if parserResult.role.skill:
         skill_list = role_detail.get_skill_list()
         for i, level in zip(skill_list[:5], parserResult.role.skill):
@@ -975,7 +989,8 @@ async def change_role_detail(
             sonata_result: WavesSonataResult = get_sonata_detail(sonataName)
             sonata_results.append(sonata_result)
         if sonata_results and role_detail.phantomData and role_detail.phantomData.equipPhantomList:
-            for index, ep in enumerate(role_detail.phantomData.equipPhantomList):
+            phantoms = role_detail.phantomData.equipPhantomList
+            for index, ep in enumerate(phantoms):
                 if not ep:
                     continue
                 if index >= len(sonata_results):
@@ -988,6 +1003,7 @@ async def change_role_detail(
                         role_first = SONATA_FIRST_ID_BY_ROLE.get(sonata_name, {})
                         ep.phantomProp.phantomId = role_first.get(role_detail.role.roleId, valid_first[0])
                         ep.phantomProp.name = easy_id_to_name(str(ep.phantomProp.phantomId), ep.phantomProp.name)
+            split_same_echo(phantoms, len(sonata_results))
 
     # 敌人
     if parserResult.enemy.enemyResistance:
@@ -996,6 +1012,7 @@ async def change_role_detail(
         enemy_detail.enemy_level = int(parserResult.enemy.enemyLevel)
     if parserResult.enemy.enemyDef:
         enemy_detail.enemy_base_def = int(parserResult.enemy.enemyDef)
+    enemy_detail.env_buffs = parserResult.enemy.envBuffs
 
     # 模态切换: wiki 数据校验; 极限模式 (skillBranchList=None) 用 wiki 构造 mock 注入
     if parserResult.modal.modal:

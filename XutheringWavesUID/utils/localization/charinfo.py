@@ -209,6 +209,12 @@ _register({
         "jp": "敵の防御が3段階の場合",
         "kr": "적 방어 3단계일 때",
     },
+    "环境增益": {
+        "cht": "環境增益",
+        "en": "Environment Buff",
+        "jp": "環境バフ",
+        "kr": "환경 버프",
+    },
     "buff列表": {
         "cht": "buff列表",
         "en": "Buff List",

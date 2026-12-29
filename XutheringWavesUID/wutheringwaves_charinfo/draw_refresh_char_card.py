@@ -34,8 +34,14 @@ from ..utils.char_info_utils import get_all_role_detail_info_list
 from ..utils.database.models import WavesBind
 from ..wutheringwaves_config import PREFIX, WutheringWavesConfig
 from ..utils.fonts.waves_fonts import (
+    fit_text,
+    waves_font_20,
+    waves_font_24,
     waves_font_26,
+    waves_font_28,
     waves_font_30,
+    waves_font_32,
+    waves_font_36,
     waves_font_40,
     waves_font_42,
     waves_font_60,
@@ -490,9 +496,14 @@ def _compose_refresh_char_pic(char_rank: WavesCharRank, pic, star_bg, isUpdate=F
     img.alpha_composite(mask, (40, 255))
 
     # 名字
-    roleName = display_char_name(char_rank.roleId, char_rank.roleName)
-
-    img_draw.text((150, 290), f"{roleName}", "white", waves_font_40, "mm")
+    name_font, roleName = fit_text(
+        img_draw,
+        display_char_name(char_rank.roleId, char_rank.roleName),
+        205,
+        (waves_font_40, waves_font_36, waves_font_32, waves_font_28, waves_font_24, waves_font_20),
+    )
+    img_draw.text((150, 290), roleName, "white", name_font, "mm")
+    name_len = img_draw.textlength(roleName, font=name_font) / 40
     # 命座
     info_block = Image.new("RGBA", (80, 40), color=(255, 255, 255, 0))
     info_block_draw = ImageDraw.Draw(info_block)
@@ -503,13 +514,11 @@ def _compose_refresh_char_pic(char_rank: WavesCharRank, pic, star_bg, isUpdate=F
 
     # 评分
     if char_rank.score > 0.0:
-        name_len = len(roleName)
         _x = 150 + int(43 * (name_len / 2))
         score_bg = Image.open(TEXT_PATH / f"refresh_{char_rank.score_bg}.png")
         img.alpha_composite(score_bg, (_x, 265))
 
     if isUpdate:
-        name_len = len(roleName)
         _x = 100 - int(43 * (name_len / 2))
         img.alpha_composite(refresh_yes, (_x, 270))
 
