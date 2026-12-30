@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -416,3 +417,25 @@ def fit_text(
     while len(text) > 1 and draw.textlength(text + "…", font=font) > max_width:
         text = text[:-1]
     return font, (text + "…" if text else text)
+
+
+def draw_fit_text(
+    draw: ImageDraw.ImageDraw,
+    xy: Tuple[int, int],
+    text: str,
+    max_width: float,
+    fill,
+    fonts: Tuple[ImageFont.FreeTypeFont, ...],
+    anchor: str,
+) -> None:
+    """按 fit_text 选字号绘制单行文本; 最小号仍超宽时在最靠近中间的空格或分隔符处折成两行。"""
+    font, fitted = fit_text(draw, text, max_width, fonts)
+    lines = [text]
+    if fitted != text:
+        middle = draw.textlength(text, font=font) / 2
+        cuts = [m.end() for m in re.finditer(r"[ /，、·・-]", text)] or [len(text) // 2]
+        cut = min(cuts, key=lambda i: abs(draw.textlength(text[:i], font=font) - middle))
+        lines = [fit_text(draw, x.strip(), max_width, (font,))[1] for x in (text[:cut], text[cut:])]
+    step = int(font.size * 1.3)
+    for i, line in enumerate(lines):
+        draw_text_with_fallback(draw, (xy[0], xy[1] + i * step - (len(lines) - 1) * step // 2), line, fill, font, anchor)

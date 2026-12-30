@@ -15,6 +15,7 @@ FONTS = FONT_BACK_PATH.parent
 
 WIDTH, PAD, SIDE = 1200, 48, 380
 INK, GREY, LINE, PAPER, GOLD, AMBER = "#14161b", "#6b717c", "#d3d6dc", "#f5f6f7", "#ffc94d", "#9a6500"
+UP, DOWN, MARK = "#2f7a57", "#b04a3a", "#f0ddd8"
 SOFT, MUTE, DIM, SEAM = "#4c515b", "#969ca8", "#a9aeb8", "#474c57"
 
 
@@ -141,13 +142,14 @@ def charts(page: Page, data: dict) -> Image.Image:
                 draw.line((left + size * at / 100, y + 2, left + size * at / 100, y + 92), "#e4e6ea", 2)
             page.head(image, row["id"], PAD, y + 9, 76, row["tone"]["field"])
             write(draw, 140, y + 44, [(row["name"], cjk(30), INK)])
-            write(draw, 140, y + 74, [(row["kind"], cjk(21), GREY)])
+            drop = f"   声骸评分 {row['echo_drop']}" if row.get("echo_drop") else ""
+            write(draw, 140, y + 74, [(row["kind"], cjk(21), GREY), (drop, cjk(21), DOWN)])
             before, after = (left + size * at / 100 for at in row["at"])
-            color, middle = INK if row["up"] else DIM, y + 47
+            color, middle = INK if row["up"] else DOWN, y + 47
             draw.rectangle((min(before, after), middle - 4, max(before, after), middle + 3), color)
             draw.ellipse((before - 11, middle - 11, before + 11, middle + 11), PAPER, DIM, 4)
             draw.ellipse((after - 11, middle - 11, after + 11, middle + 11), color)
-            write(draw, WIDTH - PAD, y + 60, [(row["delta"], num(34), AMBER if row["up"] else GREY)], "r")
+            write(draw, WIDTH - PAD, y + 60, [(row["delta"], num(34), UP if row["up"] else DOWN)], "r")
             write(draw, WIDTH - PAD - 108, y + 60, [(row["before"], num(27, False), GREY), ("  ", cjk(22), GREY), (row["after"], num(42), INK)], "r")
             y += 92
         draw.line((PAD, y, WIDTH - PAD, y), LINE, 2)
@@ -208,18 +210,20 @@ def role(page: Page, row: dict) -> Image.Image:
     write(draw, x, 70, [(row["name"], cjk(50), INK)])
     write(draw, x, 111, [(row["kind"], cjk(24), SOFT)] + ([("  " + row["tip"], cjk(24), AMBER)] if row["tip"] else []))
     write(draw, right, 100, [(row["label"], cjk(24), SOFT), (" ", cjk(40), SOFT), (row["before"], num(34, False), SOFT), (" ", cjk(40), SOFT),
-                             (row["after"], num(84), INK), (" ", cjk(40), SOFT), (row["delta"], num(40), AMBER if row["up"] else SOFT)], "r")
+                             (row["after"], num(84), INK), (" ", cjk(40), SOFT), (row["delta"], num(40), UP if row["up"] else DOWN)], "r")
     for size in range(22, 10, -1):
-        cells = [[(n + " ", cjk(size), SOFT), (a, num(size + 2, False), SOFT), (" → ", cjk(size - 3), SOFT), (b, num(size + 2, up), INK)] for n, a, b, up in row["stats"]]
+        cells = [[(n + " ", cjk(size), SOFT), (a, num(size + 2, False), SOFT), (" → ", cjk(size - 3), SOFT), (b, num(size + 2), UP if up else DOWN)] for n, a, b, up in row["stats"]]
         wide = [max((sum(f.getlength(t) for t, f, _ in cell) for cell in cells[k::3]), default=0) for k in range(3)]
         if sum(wide) + 44 <= right - x:
             break
     for k, cell in enumerate(cells):
+        if k == 0 and row.get("echo_drop"):
+            draw.rectangle((x - 8, 124, x + 8 + sum(f.getlength(t) for t, f, _ in cell), 157), MARK)
         write(draw, x + sum(wide[: k % 3]) + 22 * (k % 3), 149 + 36 * (k // 3), cell)
     if damage := row["damage"]:
         note = "优先补足共效" if damage["energy"] else f"队友{damage['mates']}"
         write(draw, x, 149 + 36 * lines, [("队伍总伤 ", cjk(22), SOFT), (damage["before"], num(24, False), SOFT), (" → ", cjk(19), SOFT),
-                                          (f"{damage['after']} {damage['rate']}", num(24), INK), (f"　{note}", cjk(22), SOFT)])
+                                          (f"{damage['after']} {damage['rate']}", num(24), UP if damage["up"] else DOWN), (f"　{note}", cjk(22), SOFT)])
     y = top
     for k, item in enumerate(row["items"]):
         y += echo(page, image, item, y, k > 0 and bool(row["items"][k - 1]["from"]))

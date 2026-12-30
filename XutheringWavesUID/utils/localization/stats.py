@@ -133,7 +133,7 @@ _register({
     },
     "普攻": {
         "cht": "普攻",
-        "en": "Normal ATK",
+        "en": "Basic ATK",
         "jp": "通常攻撃",
         "kr": "일반 공격",
     },

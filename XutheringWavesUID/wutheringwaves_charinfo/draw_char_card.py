@@ -80,6 +80,7 @@ from ..utils.calculate import (
 )
 from ..utils.fonts.waves_fonts import (
     draw_text_with_fallback,
+    draw_fit_text,
     fit_text,
     text_width_with_emoji_fallback,
     waves_font_origin,
@@ -175,6 +176,10 @@ def _other_enemy_row(func, attr, role_detail, base_def, damage) -> Optional[tupl
     attr.enemy_base_def = other
     result = func(attr, role_detail)
     return None if result == damage else (f"敌人为{ENEMY_DEF_NAMES[other]}防御时", *result)
+
+
+def _draw_bar_text(draw: ImageDraw.ImageDraw, x: int, text: str, width: int, anchor: str) -> None:
+    draw_fit_text(draw, (x, 50), text, width, "white", (waves_font_24, waves_font_20, waves_font_18, waves_font_16), anchor)
 
 
 def _wrap_chain_name(name: str) -> str:
@@ -990,7 +995,7 @@ async def draw_char_detail_img(
         for index, (title, crit, expected) in enumerate(value_rows):
             damage_bar = damage_bar2.copy()
             damage_bar_draw = ImageDraw.Draw(damage_bar)
-            draw_text_with_fallback(damage_bar_draw, (400, 50), t(title, locale, partial=True), "white", waves_font_24, "rm")
+            _draw_bar_text(damage_bar_draw, 400, t(title, locale, partial=True), 350, "rm")
             if crit and expected:
                 draw_text_with_fallback(damage_bar_draw, (700, 50), f"{crit}", "white", waves_font_24, "mm")
                 draw_text_with_fallback(damage_bar_draw, (1000, 50), f"{expected}", "white", waves_font_24, "mm")
@@ -1006,8 +1011,8 @@ async def draw_char_detail_img(
         for dindex, (buff_name, buff_value) in enumerate(effect_rows):
             damage_bar = damage_bar2.copy() if dindex % 2 == 0 else damage_bar1.copy()
             damage_bar_draw = ImageDraw.Draw(damage_bar)
-            draw_text_with_fallback(damage_bar_draw, (400, 50), t(buff_name, locale, partial=True), "white", waves_font_24, "rm")
-            draw_text_with_fallback(damage_bar_draw, (800, 50), f"{buff_value}", "white", waves_font_24, "mm")
+            _draw_bar_text(damage_bar_draw, 400, t(buff_name, locale, partial=True), 350, "rm")
+            _draw_bar_text(damage_bar_draw, 800, t(f"{buff_value}", locale, partial=True), 710, "mm")
             damage_calc_img.alpha_composite(damage_bar, dest=(0, 10 + (dindex + head_rows) * 60))
 
         dd_len += damage_calc_img.size[1]
@@ -1236,7 +1241,7 @@ async def _compose_detail_img(
         for dindex, (damage_title, crit_damage, expected_damage) in enumerate(damage_rows):
             damage_bar = damage_bar2.copy() if dindex % 2 == 0 else damage_bar1.copy()
             damage_bar_draw = ImageDraw.Draw(damage_bar)
-            draw_text_with_fallback(damage_bar_draw, (400, 50), t(damage_title, locale, partial=True), "white", waves_font_24, "rm")
+            _draw_bar_text(damage_bar_draw, 400, t(damage_title, locale, partial=True), 350, "rm")
             if crit_damage and expected_damage:
                 draw_text_with_fallback(damage_bar_draw, (700, 50), f"{crit_damage}", "white", waves_font_24, "mm")
                 draw_text_with_fallback(damage_bar_draw, (1000, 50), f"{expected_damage}", "white", waves_font_24, "mm")

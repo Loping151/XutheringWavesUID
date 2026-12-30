@@ -90,7 +90,7 @@ async def draw_assembly_img(ev: Event, uid: str, user_id: str) -> Union[str, byt
     if isinstance(page, str):
         return page
     if not page["groups"]:
-        return "[鸣潮] 当前声骸无需调整"
+        return "[鸣潮] 当前声骸无需调整，可将备选声骸装备至非主力角色，参与建议生成"
 
     icons = {
         p["phantomProp"]["phantomId"]: p["phantomProp"].get("iconUrl", "")

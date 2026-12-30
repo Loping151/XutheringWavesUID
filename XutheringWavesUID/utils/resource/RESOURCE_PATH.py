@@ -79,6 +79,7 @@ HASH_PATH = RESOURCE_PATH / "hash"
 HASH_CHECKED_PATH = RESOURCE_PATH / "hash_checked.json"
 MAP_ALIAS_PATH = MAP_PATH / "alias"
 LOCALIZATION_PATH = MAP_PATH / "i18n"
+CARD_I18N_PATH = MAP_PATH / "card_i18n.json"
 
 # 自定义背景图
 CUSTOM_CARD_PATH = MAIN_PATH / "custom_role_pile"

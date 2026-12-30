@@ -7,7 +7,7 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 i, em, s { font-style: normal; text-decoration: none; }
 body { width: 1200px; }
-.container { --ink: #14161b; --grey: #6b717c; --line: #d3d6dc; --paper: #f5f6f7; --gold: #ffc94d; --amber: #9a6500; width: 1200px; background: var(--paper); color: var(--ink); font: 700 24px/1.4 "Source Han Sans CN", sans-serif; overflow: hidden; }
+.container { --ink: #14161b; --grey: #6b717c; --line: #d3d6dc; --paper: #f5f6f7; --gold: #ffc94d; --amber: #9a6500; --up: #2f7a57; --down: #b04a3a; width: 1200px; background: var(--paper); color: var(--ink); font: 700 24px/1.4 "Source Han Sans CN", sans-serif; overflow: hidden; }
 b { font-family: Oswald, sans-serif; font-weight: 700; }
 i { display: block; background-repeat: no-repeat; background-size: 100% 100%; }
 {% for id, uri in art.items() %}.a{{ id }} { background-image: url({{ uri }}); }
@@ -45,13 +45,13 @@ h2 { font-size: 46px; line-height: 1.3; }
 .chart .row { display: flex; align-items: center; height: 92px; border-top: 2px solid var(--line); }
 .chart .row:last-child { border-bottom: 2px solid var(--line); }
 .head { flex: none; width: 76px; height: 76px; background-color: var(--field); }
-.chart .who { width: 238px; margin-left: 16px; font-size: 30px; line-height: 1.25; white-space: nowrap; } .chart .who em { display: block; font-size: 21px; color: var(--grey); }
+.chart .who { width: 238px; margin-left: 16px; font-size: 30px; line-height: 1.25; white-space: nowrap; } .chart .who em { display: block; font-size: 21px; color: var(--grey); } .chart .who em span { margin-left: 12px; color: var(--down); }
 .track { position: relative; flex: 1; align-self: stretch; }
 .track s { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #e4e6ea; }
-.track u { position: absolute; top: 50%; height: 8px; margin-top: -4px; background: var(--ink); } .down .track u { background: #a9aeb8; }
-.track i { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--ink); } .track i.was { background: var(--paper); border: 4px solid #a9aeb8; } .down .track i.now { background: #a9aeb8; }
+.track u { position: absolute; top: 50%; height: 8px; margin-top: -4px; background: var(--ink); } .down .track u { background: var(--down); }
+.track i { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--ink); } .track i.was { background: var(--paper); border: 4px solid #a9aeb8; } .down .track i.now { background: var(--down); }
 .chart .num { width: 330px; display: flex; align-items: baseline; justify-content: flex-end; font-size: 22px; color: var(--grey); white-space: nowrap; }
-.chart .num b { font-size: 27px; font-weight: 500; } .chart .num b.now { margin-left: 12px; font-size: 42px; font-weight: 700; color: var(--ink); } .chart .num b.delta { width: 108px; text-align: right; font-size: 34px; font-weight: 700; color: var(--amber); } .down .num b.delta { color: var(--grey) !important; }
+.chart .num b { font-size: 27px; font-weight: 500; } .chart .num b.now { margin-left: 12px; font-size: 42px; font-weight: 700; color: var(--ink); } .chart .num b.delta { width: 108px; text-align: right; font-size: 34px; font-weight: 700; color: var(--up); } .down .num b.delta { color: var(--down) !important; }
 
 .group { margin-top: 56px; }
 .group > header { display: flex; align-items: center; min-height: 104px; padding: 18px 48px; background: var(--ink); color: #fff; }
@@ -63,9 +63,9 @@ h2 { font-size: 46px; line-height: 1.3; }
 .role .top { position: relative; padding: 20px 32px 22px; min-height: 124px; }
 .role h3 { width: 330px; overflow: hidden; height: 104px; font-size: 50px; line-height: 1.3; white-space: nowrap; } .role h3 small { display: block; font-size: 24px; line-height: 1.4; color: #4c515b; } .role h3 em { margin-left: 16px; color: var(--amber); }
 .role .total { position: absolute; right: 32px; top: 16px; display: flex; align-items: baseline; font-size: 24px; color: #4c515b; white-space: nowrap; }
-.role .total b { margin-left: 14px; font-size: 34px; font-weight: 500; } .role .total b.now { font-size: 84px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; color: var(--ink); } .role .total b.delta { font-size: 40px; font-weight: 700; color: var(--amber); } .role .total b.down { color: #4c515b; }
+.role .total b { margin-left: 14px; font-size: 34px; font-weight: 500; } .role .total b.now { font-size: 84px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; color: var(--ink); } .role .total b.delta { font-size: 40px; font-weight: 700; color: var(--up); } .role .total b.down { color: var(--down); }
 .role .stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 22px; font-size: 22px; line-height: 36px; color: #4c515b; white-space: nowrap; }
-.role .stats b, .role .damage b { margin-left: .35em; font-size: 1.09em; font-weight: 500; } .role .stats b + b, .role .damage b.now { color: var(--ink); } .role .stats b.good, .role .damage b.now { font-weight: 700; }
+.role .stats b, .role .damage b { margin-left: .35em; font-size: 1.09em; font-weight: 500; } .role .stats b.up, .role .damage b.up { color: var(--up); font-weight: 700; } .role .stats b.down, .role .damage b.down { color: var(--down); font-weight: 700; } .role .stats .mark { margin: 0 -8px; padding: 0 8px; background: #f0ddd8; }
 .role .stats b + b::before { content: "→"; margin-right: .4em; font: 400 .8em/1 "Source Han Sans CN"; color: #4c515b; }
 .role .damage { font-size: 22px; line-height: 36px; color: #4c515b; white-space: nowrap; }
 .echo { position: relative; height: 112px; background: #fff; border-top: 2px solid var(--line); }
@@ -112,7 +112,7 @@ h2 { font-size: 46px; line-height: 1.3; }
     {% for r in c.rows %}
     <div class="row{{ ' down' if not r.up }}">
       <i class="head ah{{ r.id }}" style="--field:{{ r.tone.field }}"></i>
-      <p class="who">{{ r.name }}<em>{{ r.kind }}</em></p>
+      <p class="who">{{ r.name }}<em>{{ r.kind }}{% if r.echo_drop %}<span>声骸评分 {{ r.echo_drop }}</span>{% endif %}</em></p>
       <div class="track">{% for v, at in c.ticks %}<s style="left:{{ at }}%"></s>{% endfor %}<u style="left:{{ r.at | min }}%;width:{{ (r.at[1] - r.at[0]) | abs }}%"></u><i class="was" style="left:{{ r.at[0] }}%"></i><i class="now" style="left:{{ r.at[1] }}%"></i></div>
       <p class="num"><b>{{ r.before }}</b><b class="now">{{ r.after }}</b><b class="delta">{{ r.delta }}</b></p>
     </div>
@@ -132,8 +132,8 @@ h2 { font-size: 46px; line-height: 1.3; }
       <div class="top">
         <h3>{{ r.name }}<small>{{ r.kind }}{% if r.tip %}<em>{{ r.tip }}</em>{% endif %}</small></h3>
         <p class="total">{{ r.label }}<b>{{ r.before }}</b><b class="now">{{ r.after }}</b><b class="delta{{ ' down' if not r.up }}">{{ r.delta }}</b></p>
-        <div class="stats fit">{% for n, a, b, up in r.stats %}<span>{{ n }}<b>{{ a }}</b><b{{ ' class=good' if up }}>{{ b }}</b></span>{% endfor %}</div>
-        {% if r.damage %}<p class="damage">队伍总伤<b>{{ r.damage.before }}</b> →<b class="now">{{ r.damage.after }}</b><b class="now">{{ r.damage.rate }}</b>　{{ '优先补足共效' if r.damage.energy else '队友' ~ r.damage.mates }}</p>{% endif %}
+        <div class="stats fit">{% for n, a, b, up in r.stats %}<span{{ ' class=mark' if r.echo_drop and loop.first }}>{{ n }}<b>{{ a }}</b><b class="{{ 'up' if up else 'down' }}">{{ b }}</b></span>{% endfor %}</div>
+        {% if r.damage %}<p class="damage">队伍总伤<b>{{ r.damage.before }}</b> →<b class="{{ 'up' if r.damage.up else 'down' }}">{{ r.damage.after }}</b><b class="{{ 'up' if r.damage.up else 'down' }}">{{ r.damage.rate }}</b>　{{ '优先补足共效' if r.damage.energy else '队友' ~ r.damage.mates }}</p>{% endif %}
       </div>
       {% for i in r['items'] %}
       <div class="echo{{ ' new' if i.from }}">
