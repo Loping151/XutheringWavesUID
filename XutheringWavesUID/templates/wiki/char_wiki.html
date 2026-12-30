@@ -75,11 +75,10 @@
         .header-left {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 14px;
             z-index: 2;
             justify-content: center;
-            flex: 1;
-            min-width: 0;
+            width: 440px;
             padding-left: 10px;
         }
 
@@ -96,7 +95,7 @@
         .rarity-row {
             display: flex;
             align-items: center;
-            margin-bottom: 5px;
+            gap: 12px;
         }
 
         .rarity-icon {
@@ -163,36 +162,70 @@
             margin-top: -60px; 
         }
 
-        /* Stats Vertical - Single Column */
-        .stats-vertical {
+        .stats {
             display: flex;
-            flex-direction: column;
-            gap: 8px;
-            min-width: 180px;
-        }
-
-        .stat-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: rgba(0, 0, 0, 0.5);
-            padding: 6px 12px;
-            border-radius: 4px;
-            border-left: 4px solid var(--main-color);
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 4px 26px;
         }
 
         .stat-label {
-            font-size: 13px;
+            font-size: 17px;
             color: var(--text-sub);
             font-weight: bold;
         }
 
         .stat-value {
             font-family: 'Oswald', sans-serif;
-            font-size: 16px;
+            font-size: 26px;
             font-weight: bold;
-            color: #fff;
+            margin-left: 6px;
+        }
+
+        .materials {
+            position: absolute;
+            top: -30px;
+            left: 458px;
+            display: flex;
+            gap: 8px;
+            font-size: 22px;
+            z-index: 3;
+        }
+
+        .material {
+            width: 64px;
+        }
+
+        .material span {
+            display: block;
+            margin-left: 31px;
+            padding-left: 6px;
+            border-left: 2px solid var(--main-color);
+            writing-mode: vertical-rl;
+            padding-top: 34px;
+            padding-bottom: 6px;
+            font-weight: bold;
+            line-height: 1.2;
+            letter-spacing: 1px;
+            white-space: nowrap;
+            text-orientation: upright;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+        }
+
+        .material:nth-child(2) span {
+            padding-top: 78px;
+        }
+
+        .material:nth-child(3) span {
+            padding-top: 12px;
+        }
+
+        .material img {
+            display: block;
+            width: 64px;
+            height: 64px;
+            object-fit: contain;
+            filter: drop-shadow(0 6px 8px rgba(0,0,0,0.8));
         }
 
         /* Skills / Chain / Forte Section */
@@ -401,9 +434,6 @@
                         {% if rarity_icon %}
                         <img src="{{ rarity_icon }}" class="rarity-icon">
                         {% endif %}
-                    </div>
-
-                    <div class="char-info-row">
                         <div class="info-tag">
                             <img src="{{ element_icon }}" class="element-icon">
                             <span>{{ char_data.element }}</span>
@@ -413,52 +443,39 @@
                             <img src="{{ weapon_icon }}" class="weapon-icon">
                             <span>{{ char_data.weapon }}</span>
                         </div>
-
-                        {% if materials %}
-                        <div class="info-tag">
-                            {% for mat in materials %}
-                            <img src="{{ mat }}" style="width:32px;height:32px;object-fit:cover;border-radius:6px;">
-                            {% endfor %}
-                        </div>
-                        {% endif %}
                     </div>
-                </div>
-                
-                <div class="header-right">
-                    <!-- Stats Vertical -->
+
                     {% if char_data.stats %}
-                    <div class="stats-vertical">
-                        <div class="stat-item">
-                            <span class="stat-label">生命</span>
-                            <span class="stat-value">{{ char_data.stats.hp }}</span>
-                        </div>
-                        <div class="stat-item">
-                            <span class="stat-label">攻击</span>
-                            <span class="stat-value">{{ char_data.stats.atk }}</span>
-                        </div>
-                        <div class="stat-item">
-                            <span class="stat-label">防御</span>
-                            <span class="stat-value">{{ char_data.stats.def }}</span>
-                        </div>
-                        {% if char_data.stats.break_ratio != "0%" %}
-                        <div class="stat-item">
-                            <span class="stat-label">偏谐值累积效率</span>
-                            <span class="stat-value">{{ char_data.stats.break_ratio }}</span>
-                        </div>
+                    <div class="stats">
+                        <span><span class="stat-label">生命</span><span class="stat-value">{{ char_data.stats.hp }}</span></span>
+                        <span><span class="stat-label">攻击</span><span class="stat-value">{{ char_data.stats.atk }}</span></span>
+                        <span><span class="stat-label">防御</span><span class="stat-value">{{ char_data.stats.def }}</span></span>
+                        {% if char_data.stats.weakness_efficiency != "0" or char_data.stats.break_ratio not in ("0%", "100%") %}
+                        <span><span class="stat-label">偏谐值累积效率</span><span class="stat-value">{{ char_data.stats.break_ratio }}</span></span>
                         {% endif %}
                         {% if char_data.stats.weakness_efficiency != "0" %}
-                        <div class="stat-item">
-                            <span class="stat-label">谐度破坏增幅</span>
-                            <span class="stat-value">{{ char_data.stats.weakness_efficiency }}</span>
-                        </div>
+                        <span><span class="stat-label">谐度破坏增幅</span><span class="stat-value">{{ char_data.stats.weakness_efficiency }}</span></span>
                         {% endif %}
                     </div>
                     {% endif %}
-                    
+                </div>
+                
+                <div class="header-right">
                     {% if portrait_url %}
                     <img src="{{ portrait_url }}" class="char-portrait">
                     {% endif %}
                 </div>
+
+                {% if materials %}
+                <div class="materials">
+                    {% for mat in materials %}
+                    <div class="material">
+                        <span>{{ mat.name }}</span>
+                        {% if mat.icon %}<img src="{{ mat.icon }}">{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
 
             <!-- Main Content -->
@@ -604,9 +621,20 @@
                 el.style.fontSize = fontSize + 'px';
             }
         }
+        function fitMaterialNames() {
+            const el = document.querySelector('.materials');
+            if (!el) return;
+            const names = [...el.querySelectorAll('span')];
+            let fontSize = 22;
+            while (names.some(name => name.offsetHeight > 214) && fontSize > 14) {
+                fontSize -= 1;
+                el.style.fontSize = fontSize + 'px';
+            }
+        }
         window.onload = function () {
             adjustFontSize();
             fitCharName();
+            fitMaterialNames();
         };
     </script>
 </body>

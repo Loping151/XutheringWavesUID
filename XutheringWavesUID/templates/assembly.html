@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="{{ font_css_url }}">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+i, em, s { font-style: normal; text-decoration: none; }
+body { width: 1200px; }
+.container { --ink: #14161b; --grey: #6b717c; --line: #d3d6dc; --paper: #f5f6f7; --gold: #ffc94d; --amber: #9a6500; width: 1200px; background: var(--paper); color: var(--ink); font: 700 24px/1.4 "Source Han Sans CN", sans-serif; overflow: hidden; }
+b { font-family: Oswald, sans-serif; font-weight: 700; }
+i { display: block; background-repeat: no-repeat; background-size: 100% 100%; }
+{% for id, uri in art.items() %}.a{{ id }} { background-image: url({{ uri }}); }
+{% endfor %}
+
+.user-card { zoom: 1.2; color: #fff; background-color: #0f1115; background-image: radial-gradient(circle at 100% 0%, rgba(212, 177, 99, 0.15) 0%, transparent 40%), linear-gradient(180deg, rgba(30, 34, 42, 0.9) 0%, rgba(15, 17, 21, 0.95) 100%); padding: 25px 40px; display: flex; align-items: center; position: relative; }
+.user-card::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px); background-size: 30px 30px; mask-image: linear-gradient(to bottom, black, transparent 80%); pointer-events: none; }
+.deco-text { position: absolute; top: 20px; right: 30px; font-family: 'Oswald', sans-serif; font-size: 14px; letter-spacing: 4px; color: rgba(255, 255, 255, 0.1); font-weight: bold; pointer-events: none; }
+.avatar-container { width: 100px; height: 100px; flex-shrink: 0; margin-right: 30px; position: relative; border-radius: 50%; border: 3px solid #2a2e35; background-color: #222; overflow: visible; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+.avatar-ring { position: absolute; top: -6px; left: -6px; right: -6px; bottom: -6px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.05); border-left: 2px solid #d4b163; transform: rotate(-45deg); box-shadow: -2px 2px 10px rgba(212, 177, 99, 0.2); pointer-events: none; z-index: 0; }
+.avatar { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; position: relative; z-index: 1; }
+.user-info { flex: 1; display: flex; flex-direction: column; justify-content: center; z-index: 2; }
+.user-row-1 { display: flex; align-items: baseline; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px; position: relative; }
+.user-row-1::after { content: ""; position: absolute; bottom: -1px; left: 0; width: 40px; height: 2px; background: #d4b163; box-shadow: 0 0 8px #d4b163; }
+.user-name { font-size: 42px; font-weight: 800; color: #fff; margin-right: 20px; text-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+.user-uid { font-family: 'JetBrains Mono', monospace; font-size: 20px; color: #d4b163; background: rgba(0,0,0,0.4); padding: 4px 12px; border-radius: 6px; border: 1px solid rgba(212, 177, 99, 0.2); letter-spacing: 1.5px; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+.user-stats { display: flex; gap: 40px; }
+.stat-item { display: flex; flex-direction: column; }
+.stat-value { font-family: 'Oswald', sans-serif; font-size: 30px; font-weight: 700; color: #fff; line-height: 1.1; background: linear-gradient(180deg, #fff 50%, #d4b163 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.stat-label { font-size: 12px; color: #6d717a; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+.cover { position: relative; padding: 26px 48px 30px; display: flex; align-items: baseline; justify-content: space-between; }
+.cover h1 { font-size: 76px; line-height: 1.3; letter-spacing: -.02em; } .cover p { font-size: 26px; color: var(--grey); }
+.stand { position: relative; height: 516px; }
+.stand div { position: absolute; top: 0; bottom: 0; overflow: hidden; text-align: center; }
+.stand i { position: absolute; background-size: 100% auto; }
+.stand p { position: absolute; left: 0; right: 0; bottom: 0; height: 156px; padding-top: 16px; background: var(--ink); color: #fff; font-size: 28px; line-height: 1.4; white-space: nowrap; } .stand p b { display: block; font-size: 60px; line-height: 1.2; color: var(--gold); }
+
+h2 { font-size: 46px; line-height: 1.3; }
+.sheet { padding: 64px 48px 20px; }
+.chart { position: relative; margin-top: 26px; }
+.chart .axis { position: relative; height: 40px; margin: 0 330px 0 330px; }
+.chart .axis b { position: absolute; transform: translateX(-50%); font-size: 22px; font-weight: 500; color: var(--grey); }
+.chart .cap { position: absolute; left: 0; top: 0; font-size: 26px; color: var(--grey); }
+.chart .row { display: flex; align-items: center; height: 92px; border-top: 2px solid var(--line); }
+.chart .row:last-child { border-bottom: 2px solid var(--line); }
+.head { flex: none; width: 76px; height: 76px; background-color: var(--field); }
+.chart .who { width: 238px; margin-left: 16px; font-size: 30px; line-height: 1.25; white-space: nowrap; } .chart .who em { display: block; font-size: 21px; color: var(--grey); }
+.track { position: relative; flex: 1; align-self: stretch; }
+.track s { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #e4e6ea; }
+.track u { position: absolute; top: 50%; height: 8px; margin-top: -4px; background: var(--ink); } .down .track u { background: #a9aeb8; }
+.track i { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--ink); } .track i.was { background: var(--paper); border: 4px solid #a9aeb8; } .down .track i.now { background: #a9aeb8; }
+.chart .num { width: 330px; display: flex; align-items: baseline; justify-content: flex-end; font-size: 22px; color: var(--grey); white-space: nowrap; }
+.chart .num b { font-size: 27px; font-weight: 500; } .chart .num b.now { margin-left: 12px; font-size: 42px; font-weight: 700; color: var(--ink); } .chart .num b.delta { width: 108px; text-align: right; font-size: 34px; font-weight: 700; color: var(--amber); } .down .num b.delta { color: var(--grey) !important; }
+
+.group { margin-top: 56px; }
+.group > header { display: flex; align-items: center; min-height: 104px; padding: 18px 48px; background: var(--ink); color: #fff; }
+.group > header h2 { flex: 1; min-width: 0; overflow: hidden; font-size: 40px; white-space: nowrap; } .group > header em, .group > header small { flex: none; } .group > header em { margin-left: 30px; font-size: 32px; color: var(--gold); white-space: nowrap; } .group > header small { margin-left: 26px; font-size: 26px; color: #b9bec8; }
+.role { position: relative; display: flex; margin-bottom: 24px; overflow: hidden; }
+.role .art { position: relative; flex: none; width: 380px; background: var(--ground); overflow: hidden; }
+.role .art i { position: absolute; background-size: 100% auto; }
+.role .body { width: 820px; }
+.role .top { position: relative; padding: 20px 32px 22px; min-height: 124px; }
+.role h3 { width: 330px; overflow: hidden; height: 104px; font-size: 50px; line-height: 1.3; white-space: nowrap; } .role h3 small { display: block; font-size: 24px; line-height: 1.4; color: #4c515b; } .role h3 em { margin-left: 16px; color: var(--amber); }
+.role .total { position: absolute; right: 32px; top: 16px; display: flex; align-items: baseline; font-size: 24px; color: #4c515b; white-space: nowrap; }
+.role .total b { margin-left: 14px; font-size: 34px; font-weight: 500; } .role .total b.now { font-size: 84px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; color: var(--ink); } .role .total b.delta { font-size: 40px; font-weight: 700; color: var(--amber); } .role .total b.down { color: #4c515b; }
+.role .stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 22px; font-size: 22px; line-height: 36px; color: #4c515b; white-space: nowrap; }
+.role .stats b, .role .damage b { margin-left: .35em; font-size: 1.09em; font-weight: 500; } .role .stats b + b, .role .damage b.now { color: var(--ink); } .role .stats b.good, .role .damage b.now { font-weight: 700; }
+.role .stats b + b::before { content: "→"; margin-right: .4em; font: 400 .8em/1 "Source Han Sans CN"; color: #4c515b; }
+.role .damage { font-size: 22px; line-height: 36px; color: #4c515b; white-space: nowrap; }
+.echo { position: relative; height: 112px; background: #fff; border-top: 2px solid var(--line); }
+.echo.new { height: 164px; background: var(--ink); color: #fff; border-color: var(--ink); } .echo.new + .echo.new { border-color: #474c57; }
+.echo .beast { position: absolute; left: 24px; top: 8px; width: 92px; height: 92px; } .echo.new .beast { left: 12px; top: 14px; width: 116px; height: 116px; }
+.echo .line { position: absolute; left: 140px; right: 32px; display: flex; align-items: center; white-space: nowrap; }
+.echo .name { top: 10px; height: 48px; font-size: 26px; } .echo .name i { flex: none; width: 32px; height: 32px; margin-right: 10px; } .echo .name small { margin-left: 14px; font-size: 21px; color: var(--grey); }
+.echo .name em { min-width: 0; overflow: hidden; } .echo .name span { margin-left: auto; padding-left: 14px; font-size: 23px; } .echo .name span b { margin-left: 8px; font-size: 27px; } .echo .name > b { flex: none; width: 92px; text-align: right; font-size: 40px; line-height: 48px; }
+.echo ul { list-style: none; top: 62px; height: 36px; } .echo li { flex: none; width: 20%; font-size: 22px; } .echo li b { margin-left: 8px; font-size: 23px; font-weight: 500; }
+.echo li.l3 { color: var(--amber); } .echo li.l3 b { font-weight: 700; } .echo li.l0 { color: #a5aab4; } .echo.new li.l3, .echo.new .name > b { color: var(--gold); } .echo.new li.l0, .echo.new small, .echo.new .from { color: #969ca8; }
+.echo .from { top: 106px; height: 44px; font-size: 22px; } .echo .from .head { width: 44px; height: 44px; margin-right: 12px; } .echo .from em { margin-left: 10px; font-size: 25px; color: #fff; } .echo .from span { flex: 1; margin-left: 24px; overflow: hidden; text-align: right; } .echo .from b { margin-left: 10px; font-size: 24px; font-weight: 500; }
+
+.pool { padding: 40px 48px 0; }
+.heads { display: grid; grid-template-columns: repeat(9, 104px); gap: 22px 21px; margin-top: 22px; }
+.heads div { font-size: 22px; line-height: 1.35; text-align: center; color: var(--grey); white-space: nowrap; } .heads .head { width: 104px; height: 104px; } .heads em { display: block; margin: 6px -10px 0; color: var(--ink); } .heads b { display: block; margin-top: 4px; font-size: 28px; line-height: 1.3; color: var(--ink); }
+.pool .cap { margin-top: 24px; font-size: 26px; color: var(--grey); } .cap + .heads { margin-top: 10px; }
+.end { margin-top: 60px; padding: 34px 48px 30px; background: var(--ink); color: #fff; font-size: 28px; } .end img { display: block; height: 32px; margin: 26px auto 0; opacity: .85; }
+</style>
+</head>
+<body>
+<div class="container">
+{% macro was_now(r) %}<b>{{ r.before }}</b>　<b class="now">{{ r.after }}</b>{% endmacro %}
+<div class="user-card">
+  <div class="deco-text">ECHO LOADOUT REPORT</div>
+  <div class="avatar-container"><div class="avatar-ring"></div><img src="{{ user.avatar }}" class="avatar"></div>
+  <div class="user-info">
+    <div class="user-row-1"><div class="user-name">{{ user.name | e }}</div><div class="user-uid">UID {{ user.uid }}</div></div>
+    {% if user.level %}<div class="user-stats"><div class="stat-item"><div class="stat-value">{{ user.level }}</div><div class="stat-label">联觉等级</div></div><div class="stat-item"><div class="stat-value">{{ user.world }}</div><div class="stat-label">索拉等级</div></div></div>{% endif %}
+  </div>
+</div>
+<section class="cover"><h1>声骸优化</h1><p>{{ page.day }}</p></section>
+{% if stand %}
+<section class="stand">
+  {% for s in stand %}<div style="left:{{ s.x }}px;width:{{ s.width }}px;background:{{ s.row.tone.ground }}"><i class="ap{{ s.row.id }}" style="left:{{ s.left }}px;top:{{ s.top }}px;width:{{ s.art }}px;height:{{ s.art * 1.38 }}px"></i><p><b>{{ s.row.delta }}</b>{{ s.row.name }}</p></div>{% endfor %}
+</section>
+{% endif %}
+
+<section class="sheet">
+  <h2>评分变化</h2>
+  {% for c in page.charts %}
+  <div class="chart">
+    <p class="cap">{{ c.label }}</p>
+    <div class="axis">{% for v, at in c.ticks %}<b style="left:{{ at }}%">{{ v }}</b>{% endfor %}</div>
+    {% for r in c.rows %}
+    <div class="row{{ ' down' if not r.up }}">
+      <i class="head ah{{ r.id }}" style="--field:{{ r.tone.field }}"></i>
+      <p class="who">{{ r.name }}<em>{{ r.kind }}</em></p>
+      <div class="track">{% for v, at in c.ticks %}<s style="left:{{ at }}%"></s>{% endfor %}<u style="left:{{ r.at | min }}%;width:{{ (r.at[1] - r.at[0]) | abs }}%"></u><i class="was" style="left:{{ r.at[0] }}%"></i><i class="now" style="left:{{ r.at[1] }}%"></i></div>
+      <p class="num"><b>{{ r.before }}</b><b class="now">{{ r.after }}</b><b class="delta">{{ r.delta }}</b></p>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+
+{% for g in page.groups %}
+<section class="group">
+  <header><h2 class="fit">{{ g.names }}</h2><em>{{ g.action }}</em>{% if g.note %}<small>{{ g.note }}</small>{% endif %}</header>
+  {% for r in g.rows %}
+  <article class="role" style="--ground:{{ r.tone.ground }}">
+    {% set tall = 124 + 36 * ((r.stats | length + 2) // 3 + (1 if r.damage else 0)) + 22 + 112 * 5 + 52 * r.count %}{% set wide = [760, (tall + 110) / 1.38] | max | round | int %}
+    <div class="art"><i class="ap{{ r.id }}" style="left:{{ (190 - wide * 0.48) | round | int }}px;top:-110px;width:{{ wide }}px;height:{{ (wide * 1.38) | round | int }}px"></i></div>
+    <div class="body">
+      <div class="top">
+        <h3>{{ r.name }}<small>{{ r.kind }}{% if r.tip %}<em>{{ r.tip }}</em>{% endif %}</small></h3>
+        <p class="total">{{ r.label }}<b>{{ r.before }}</b><b class="now">{{ r.after }}</b><b class="delta{{ ' down' if not r.up }}">{{ r.delta }}</b></p>
+        <div class="stats fit">{% for n, a, b, up in r.stats %}<span>{{ n }}<b>{{ a }}</b><b{{ ' class=good' if up }}>{{ b }}</b></span>{% endfor %}</div>
+        {% if r.damage %}<p class="damage">队伍总伤<b>{{ r.damage.before }}</b> →<b class="now">{{ r.damage.after }}</b><b class="now">{{ r.damage.rate }}</b>　{{ '优先补足共效' if r.damage.energy else '队友' ~ r.damage.mates }}</p>{% endif %}
+      </div>
+      {% for i in r['items'] %}
+      <div class="echo{{ ' new' if i.from }}">
+        <i class="beast ae{{ i.id }}"></i>
+        <div class="line name"><i class="as{{ sets[i.sonata] }}"></i><em class="fit">{{ i.name }}</em><small>{{ i.cost }}C{{ '　首位' if i.first }}</small><span>{{ i.main[0] }}<b>{{ i.main[1] }}</b></span><b>{{ i.score }}</b></div>
+        <ul class="line">{% for n, v, l in i.sub %}<li class="l{{ l }}">{{ n }}<b>{{ v }}</b></li>{% endfor %}</ul>
+        {% if i.from %}<div class="line from"><i class="head ah{{ i.from.id }}" style="--field:{{ fields.get(i.from.id, '#dfe2e7') }}"></i>{{ '互换' if i.swap else '取自' }}<em>{{ i.from.name }}</em>{% if i.old %}<span class="fit">换下{{ i.old.name }}<b>{{ i.old.score }}</b></span>{% endif %}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+
+{% if page.free %}
+<section class="pool">
+  <h2>未组成套装，视为备用声骸</h2>
+  <div class="heads">{% for r in page.free %}<div><i class="head ah{{ r.id }}" style="--field:#dfe2e7"></i><em>{{ r.name }}</em>{{ '取走 %d 件' % r.taken if r.taken else '%d 件未动用' % r.count }}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if page.new or page.idle %}
+<section class="pool">
+  <h2>养成未完成，不参与优化</h2>
+  <div class="heads">{% for r in page.new + page.idle %}<div><i class="head ah{{ r.id }}" style="--field:#dfe2e7"></i><em>{{ r.name }}</em>{{ '%d/5' % r.have if r.have }}</div>{% endfor %}</div>
+</section>
+{% endif %}
+{% if page.keep %}
+<section class="pool">
+  <h2>无需调整</h2>
+  {% for label, rows in page.keep %}<p class="cap">{{ label }}</p><div class="heads">{% for r in rows %}<div><i class="head ah{{ r.id }}" style="--field:#dfe2e7"></i><b>{{ r.score }}</b></div>{% endfor %}</div>{% endfor %}
+</section>
+{% endif %}
+<section class="end">可将备选声骸装备至非主力角色，参与建议生成<img src="{{ footer }}"></section>
+</div>
+<script>
+document.querySelectorAll('.fit').forEach(function (el) {
+  var size = parseFloat(getComputedStyle(el).fontSize);
+  while (el.scrollWidth > el.clientWidth && size > 10) {
+    size -= 0.5;
+    el.style.fontSize = size + 'px';
+  }
+});
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 import json
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
 from msgspec import json as msgjson
 
@@ -30,6 +30,7 @@ sonata_alias_data: Dict[str, List[str]] = {}
 echo_alias_data: Dict[str, List[str]] = {}
 char_id_data: Dict[str, Dict[str, str]] = {}
 id2name: Dict[str, str] = {}
+resource_ids: Set[str] = set()
 
 # i18n 反向查找表: {normalized_foreign_name: chs_name}
 _char_i18n_reverse: Dict[str, str] = {}
@@ -158,7 +159,7 @@ def ensure_data_loaded(force: bool = False):
     Args:
         force: 如果为 True，强制重新加载所有数据，即使已经加载过
     """
-    global _data_loaded, char_id_data, id2name
+    global _data_loaded, char_id_data, id2name, resource_ids
     global _char_i18n_reverse, _weapon_i18n_reverse, _echo_i18n_reverse
 
     if _data_loaded and not force:
@@ -214,6 +215,8 @@ def ensure_data_loaded(force: bool = False):
     #         f"[鸣潮·伤害诊断] id2name 在本次 reload 中由 {_prev_id2name_len} "
     #         f"项变成空 dict, force={force}"
     #     )
+
+    resource_ids = set(id2name)
 
     # 加载自定义 id2name.json
     if CUSTOM_ID2NAME_PATH.exists():
@@ -409,6 +412,12 @@ def echo_name_to_echo_id(echo_name: str) -> Optional[str]:
 def easy_id_to_name(id: str, default: str = "") -> str:
     ensure_data_loaded()
     return id2name.get(id, default)
+
+
+def is_resource_id(id: str) -> bool:
+    """只看资源自带的 id2name, 不含本地文件里留下的旧条目"""
+    ensure_data_loaded()
+    return id in resource_ids
 
 
 def get_all_char_id() -> List[str]:

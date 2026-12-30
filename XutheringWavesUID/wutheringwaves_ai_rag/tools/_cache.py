@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Set
 
 from gsuid_core.logger import logger
 
+from ...utils.ascension.echo import ECHO_COST, get_echo_list
 from ...utils.resource.RESOURCE_PATH import MAP_DETAIL_PATH, MAP_CHALLENGE_PATH, MAP_PATH
 from ...utils.resource.constant import ATTRIBUTE_ID_MAP, WEAPON_TYPE_ID_MAP
 
@@ -81,26 +82,16 @@ def load_echoes() -> List[Dict[str, Any]]:
     global _echoes_cache
     if _echoes_cache is not None:
         return _echoes_cache
-    out: List[Dict[str, Any]] = []
-    e_dir = MAP_DETAIL_PATH / "echo"
-    if e_dir.exists():
-        for p in sorted(e_dir.glob("*.json")):
-            d = _read_json(p)
-            if not isinstance(d, dict):
-                continue
-            groups = d.get("group") or {}
-            group_names = [
-                g.get("name") for g in groups.values()
-                if isinstance(g, dict) and g.get("name")
-            ]
-            out.append({
-                "eid": p.stem,
-                "name": d.get("name", p.stem),
-                "cost": d.get("intensityCode"),
-                "groups": group_names,
-            })
-    _echoes_cache = out
-    return out
+    _echoes_cache = [
+        {
+            "eid": str(d["id"]),
+            "name": d["name"],
+            "cost": ECHO_COST[d["intensityCode"]],
+            "groups": [g["name"] for g in d["group"].values()],
+        }
+        for d in get_echo_list()
+    ]
+    return _echoes_cache
 
 
 def load_monster_resist() -> Dict[str, Set[str]]:

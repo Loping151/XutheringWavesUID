@@ -28,7 +28,7 @@ from ..utils.render_utils import (
     render_html,
 )
 from ..utils.image import ELEMENT_COLOR_MAP, pil_to_b64
-from ..utils.resource.download_file import get_material_img
+from ..utils.resource.download_file import get_material_item
 
 
 TEXTURE2D_PATH = Path(__file__).parents[1] / "utils" / "texture2d"
@@ -110,12 +110,9 @@ async def _get_base_context(char_model: CharacterModel, char_id: str) -> Dict[st
     # 突破材料
     materials = []
     for material_id in char_model.get_ascensions_max_list():
-        try:
-            material_img = await get_material_img(material_id)
-            if material_img:
-                materials.append(await asyncio.to_thread(pil_to_b64, material_img, 75))
-        except Exception:
-            pass
+        name, img = get_material_item(material_id)
+        icon = await asyncio.to_thread(pil_to_b64, img, 75) if img else ""
+        materials.append({"name": name, "icon": icon})
 
     return {
         "char_data": char_data,

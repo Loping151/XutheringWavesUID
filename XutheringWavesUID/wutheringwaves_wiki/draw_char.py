@@ -30,8 +30,14 @@ from ..utils.ascension.model import (
 )
 from ..utils.fonts.waves_fonts import (
     waves_font_12,
+    waves_font_18,
+    waves_font_20,
+    waves_font_22,
     waves_font_24,
+    waves_font_58,
+    waves_font_62,
     waves_font_70,
+    fit_text,
     waves_font_origin,
 )
 
@@ -43,7 +49,7 @@ from .char_wiki_render import (
 )
 
 from ..utils.util import clean_tags, wrap_text_with_manual_newlines
-from ..utils.resource.download_file import get_material_img
+from ..utils.resource.download_file import get_material_item
 
 TEXT_PATH = Path(__file__).parent / "texture2d"
 
@@ -83,22 +89,22 @@ def _wrap_pil_text(text: str, font, max_width: int) -> List[str]:
     return lines
 
 
-async def draw_char_materials(char_model: CharacterModel, char_bg: Image.Image, x: int, y: int):
-    """在角色头部绘制突破材料图标"""
-    material_list = char_model.get_ascensions_max_list()
-    if not material_list:
-        return
-    index = 0
-    for material_id in material_list:
-        try:
-            material = await get_material_img(material_id)
-            if not material:
-                continue
-            material = material.resize((50, 50))
-            char_bg.alpha_composite(material, (x + index * 55, y))
-            index += 1
-        except Exception:
-            pass
+def draw_char_materials(char_model: CharacterModel, char_bg: Image.Image):
+    """在角色头部绘制突破材料"""
+    items = [get_material_item(i) for i in char_model.get_ascensions_max_list()]
+    draw = ImageDraw.Draw(char_bg)
+    font, _ = fit_text(
+        draw, "  ".join(name for name, _ in items), 410, (waves_font_24, waves_font_22, waves_font_20, waves_font_18)
+    )
+    gap = (410 - sum(draw.textlength(name, font) for name, _ in items)) / max(len(items) - 1, 1)
+    left = 575
+    for (name, img), y in zip(items, (474, 484, 478)):
+        x = round(left + draw.textlength(name, font) / 2)
+        draw.line([x, 459, x, y if img else 536], GREY, 2)
+        if img:
+            char_bg.alpha_composite(img.resize((56, 56)), (x - 28, y))
+        draw.text((x, 556), name, "white", font, "mm")
+        left += draw.textlength(name, font) + gap
 
 
 async def draw_char_wiki(char_id: str, query_role_type: str):
@@ -157,7 +163,8 @@ async def draw_char_forte_pil(char_id: str):
     char_bg = char_bg.resize((1000, int(1000 / char_bg.size[0] * char_bg.size[1])))
     char_bg_draw = ImageDraw.Draw(char_bg)
     # 名字
-    char_bg_draw.text((580, 120), f"{char_model.name}", "black", waves_font_70, "lm")
+    name_font, name = fit_text(char_bg_draw, char_model.name, 390, (waves_font_70, waves_font_62, waves_font_58))
+    char_bg_draw.text((580, 120), name, "black", name_font, "lm")
     # 稀有度
     rarity_pic = Image.open(TEXT_PATH / f"rarity_{char_model.starLevel}.png")
     rarity_pic = rarity_pic.resize((180, int(180 / rarity_pic.size[0] * rarity_pic.size[1])))
@@ -182,7 +189,7 @@ async def draw_char_forte_pil(char_id: str):
     char_bg.alpha_composite(char_pic, (0, -100))
     char_bg.alpha_composite(char_stats, (580, 340))
     char_bg.alpha_composite(rarity_pic, (560, 160))
-    await draw_char_materials(char_model, char_bg, 580, 210)
+    draw_char_materials(char_model, char_bg)
     card_img.paste(char_bg, (0, -5), char_bg)
     card_img.alpha_composite(forte_img, (0, 600))
 
@@ -448,7 +455,8 @@ async def draw_char_skill_pil(char_id: str):
     char_bg = char_bg.resize((1000, int(1000 / char_bg.size[0] * char_bg.size[1])))
     char_bg_draw = ImageDraw.Draw(char_bg)
     # 名字
-    char_bg_draw.text((580, 120), f"{char_model.name}", "black", waves_font_70, "lm")
+    name_font, name = fit_text(char_bg_draw, char_model.name, 390, (waves_font_70, waves_font_62, waves_font_58))
+    char_bg_draw.text((580, 120), name, "black", name_font, "lm")
     # 稀有度
     rarity_pic = Image.open(TEXT_PATH / f"rarity_{char_model.starLevel}.png")
     rarity_pic = rarity_pic.resize((180, int(180 / rarity_pic.size[0] * rarity_pic.size[1])))
@@ -465,7 +473,7 @@ async def draw_char_skill_pil(char_id: str):
     char_bg.alpha_composite(char_pic, (0, -100))
     char_bg.alpha_composite(char_stats, (580, 340))
     char_bg.alpha_composite(rarity_pic, (560, 160))
-    await draw_char_materials(char_model, char_bg, 580, 210)
+    draw_char_materials(char_model, char_bg)
     card_img.paste(char_bg, (0, -5), char_bg)
     card_img.alpha_composite(char_skill, (0, 600))
 
@@ -487,7 +495,8 @@ async def draw_char_chain_pil(char_id: str):
     char_bg = char_bg.resize((1000, int(1000 / char_bg.size[0] * char_bg.size[1])))
     char_bg_draw = ImageDraw.Draw(char_bg)
     # 名字
-    char_bg_draw.text((580, 120), f"{char_model.name}", "black", waves_font_70, "lm")
+    name_font, name = fit_text(char_bg_draw, char_model.name, 390, (waves_font_70, waves_font_62, waves_font_58))
+    char_bg_draw.text((580, 120), name, "black", name_font, "lm")
     # 稀有度
     rarity_pic = Image.open(TEXT_PATH / f"rarity_{char_model.starLevel}.png")
     rarity_pic = rarity_pic.resize((180, int(180 / rarity_pic.size[0] * rarity_pic.size[1])))
@@ -504,7 +513,7 @@ async def draw_char_chain_pil(char_id: str):
     char_bg.alpha_composite(char_pic, (0, -100))
     char_bg.alpha_composite(char_stats, (580, 340))
     char_bg.alpha_composite(rarity_pic, (560, 160))
-    await draw_char_materials(char_model, char_bg, 580, 210)
+    draw_char_materials(char_model, char_bg)
     card_img.paste(char_bg, (0, -5), char_bg)
     card_img.alpha_composite(char_chain, (0, 600))
 

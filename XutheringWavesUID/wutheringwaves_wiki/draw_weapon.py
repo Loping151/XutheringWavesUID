@@ -25,11 +25,19 @@ from ..utils.ascension.weapon import (
     get_weapon_model,
 )
 from ..utils.fonts.waves_fonts import (
+    waves_font_16,
+    waves_font_18,
+    waves_font_20,
+    waves_font_26,
+    waves_font_28,
     waves_font_30,
+    waves_font_32,
+    waves_font_36,
     waves_font_40,
+    fit_text,
     waves_font_origin,
 )
-from ..utils.resource.download_file import get_material_img
+from ..utils.resource.download_file import get_material_item
 from .other_wiki_render import draw_weapon_wiki_render
 
 from ..utils.util import clean_tags
@@ -62,7 +70,8 @@ async def parse_weapon_base_content(weapon_id, weapon_model: WeaponModel, image,
     weapon_type = await get_weapon_type(weapon_type)
     weapon_type = weapon_type.resize((80, 80)).convert("RGBA")
     card_img_draw = ImageDraw.Draw(card_img)
-    card_img_draw.text((420, 100), f"{weapon_name}", SPECIAL_GOLD, waves_font_40, "lm")
+    name_font, name = fit_text(card_img_draw, weapon_name, 260, (waves_font_40, waves_font_36, waves_font_32, waves_font_30, waves_font_28, waves_font_26))
+    card_img_draw.text((420, 100), name, SPECIAL_GOLD, name_font, "lm")
     card_img.alpha_composite(rarity_pic, (400, 20))
     card_img.alpha_composite(weapon_type, (340, 40))
 
@@ -84,25 +93,19 @@ async def parse_weapon_statistic_content(weapon_model: WeaponModel, weapon_image
     weapon_image.alpha_composite(weapon_bg_temp, (10, 200))
 
 
-async def parse_weapon_material_content(weapon_model: WeaponModel, card_img):
-    material_list = weapon_model.get_ascensions_max_list()
-    mat_count = len(material_list) if material_list else 0
-    # 根据材料数量动态计算容器宽度
-    container_w = max(30 + mat_count * 80 + 10, 120)
-    material_img = Image.new("RGBA", (container_w, 150))
-    material_img_draw = ImageDraw.Draw(material_img)
-    material_img_draw.rounded_rectangle([20, 20, container_w - 20, 130], radius=20, fill=(0, 0, 0, int(0.3 * 255)))
-    material_img_draw.text((40, 20), "突破材料", SPECIAL_GOLD, waves_font_origin(24), "lm")
-    index = 0
-    for material_id in material_list:
-        material = await get_material_img(material_id)
-        if not material:
-            continue
-        material = material.resize((70, 70))
-        material_img.alpha_composite(material, (30 + index * 80, 50))
-        index += 1
-
-    card_img.alpha_composite(material_img, (1000 - container_w - 20, 15))
+def parse_weapon_material_content(weapon_model: WeaponModel, card_img):
+    items = [get_material_item(i) for i in weapon_model.get_ascensions_max_list()]
+    draw = ImageDraw.Draw(card_img)
+    font, _ = fit_text(draw, "   ".join(name for name, _ in items), 280, (waves_font_20, waves_font_18, waves_font_16))
+    gap = (280 - sum(draw.textlength(name, font) for name, _ in items)) / max(len(items) - 1, 1)
+    left = 705
+    for (name, img), y in zip(items, (20, 36, 28)):
+        x = round(left + draw.textlength(name, font) / 2)
+        draw.line([x, 0, x, y if img else 100], SPECIAL_GOLD, 2)
+        if img:
+            card_img.alpha_composite(img.resize((64, 64)), (x - 32, y))
+        draw.text((x, 120), name, "white", font, "mm")
+        left += draw.textlength(name, font) + gap
 
 
 @to_thread
@@ -174,7 +177,7 @@ async def create_image(weapon_id, weapon_model: WeaponModel):
     await parse_weapon_base_content(weapon_id, weapon_model, weapon_image, card_img)
     await parse_weapon_statistic_content(weapon_model, weapon_image)
     await parse_weapon_detail_content(weapon_model, card_img)
-    await parse_weapon_material_content(weapon_model, card_img)
+    parse_weapon_material_content(weapon_model, card_img)
     card_img.alpha_composite(weapon_image, (0, 0))
     card_img = add_footer(card_img, 800, 20, color="white")
     card_img = await convert_img(card_img)

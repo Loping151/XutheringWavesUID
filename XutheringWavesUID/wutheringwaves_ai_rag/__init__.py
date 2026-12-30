@@ -8,6 +8,7 @@ from gsuid_core.logger import logger
 from gsuid_core.ai_core.models import ImageEntity, KnowledgePoint
 from gsuid_core.ai_core.register import ai_alias, ai_entity, ai_image
 
+from ..utils.ascension.echo import ECHO_COST
 from ..utils.resource.RESOURCE_PATH import (
     GUIDE_PATH,
     MAP_PATH,
@@ -16,6 +17,7 @@ from ..utils.resource.RESOURCE_PATH import (
 )
 from ..utils.resource.constant import ATTRIBUTE_ID_MAP, WEAPON_TYPE_ID_MAP
 from ..utils.util import format_with_defaults
+from ..utils.name_convert import is_resource_id
 from .tools.period import get_tower_index, get_slash_index, get_matrix_index
 
 HELP_JSON_PATH = Path(__file__).parent.parent / "wutheringwaves_help" / "help.json"
@@ -243,11 +245,11 @@ def _register_weapons(aliases: Dict[str, List[str]]) -> List[Tuple]:
 
 def _register_echoes(aliases: Dict[str, List[str]]):
     for eid, d in _iter_jsons(MAP_DETAIL_PATH / "echo"):
-        name = d.get("name", eid)
-        if aliases and name not in aliases:
+        if not is_resource_id(eid):
             continue
+        name = d.get("name", eid)
         alias_list = aliases.get(name, [])
-        cost = d.get("intensityCode")
+        cost = ECHO_COST.get(d.get("intensityCode"))
         group = d.get("group") or {}
         group_names = [
             (g.get("name") if isinstance(g, dict) else None) or ""

@@ -1,4 +1,4 @@
-from typing import Union
+from typing import Tuple, Union, Optional
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -100,17 +100,26 @@ def _draw_material_name(material_id: str) -> Image.Image:
     return img
 
 
-async def get_material_img(material_id: Union[str, int], pic_url: str = "") -> Image.Image:
+def get_material_item(material_id: Union[str, int]) -> Tuple[str, Optional[Image.Image]]:
+    """返回 (素材名, 素材图)；没有素材图时后者为 None"""
+    text = easy_id_to_name(str(material_id), str(material_id))
     name = f"material_{material_id}.png"
-    _path = MATERIAL_ICON_PATH / name
-    if not _path.exists() and pic_url:
-        await download(pic_url, MATERIAL_ICON_PATH, name, tag="[鸣潮]")
-    for _path in (_path, MATERIAL_PATH / name):
+    for _path in (MATERIAL_ICON_PATH / name, MATERIAL_PATH / name):
         if not _path.exists():
             continue
         try:
-            return _open_img(_path)
+            return text, _open_img(_path)
         except Exception:
             continue
+    return text, None
+
+
+async def get_material_img(material_id: Union[str, int], pic_url: str = "") -> Image.Image:
+    name = f"material_{material_id}.png"
+    if not (MATERIAL_ICON_PATH / name).exists() and pic_url:
+        await download(pic_url, MATERIAL_ICON_PATH, name, tag="[鸣潮]")
+    _, img = get_material_item(material_id)
+    if img is not None:
+        return img
     logger.warning(f"[鸣潮·资源下载] 素材图 {name} 不存在，使用文字代替")
     return _draw_material_name(str(material_id))

@@ -87,7 +87,7 @@ async def filter_echoes_wuwa(
     用于回答「1 cost 声骸有哪些」「彻空冥雷套有什么声骸」「3 费声骸列表」等。
 
     Args:
-        cost: 声骸 cost 值（intensityCode），常见 1/3/4。留空不限。
+        cost: 声骸 cost 值，1/3/4。留空不限。
         sonata_name: 合鸣套装名（如「彻空冥雷」「凝夜白霜」）。留空不限。
 
     Returns:

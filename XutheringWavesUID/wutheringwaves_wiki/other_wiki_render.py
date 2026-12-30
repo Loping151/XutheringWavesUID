@@ -22,7 +22,7 @@ from ..utils.render_utils import (
     image_to_base64,
     render_html,
 )
-from ..utils.resource.download_file import get_phantom_img, get_material_img
+from ..utils.resource.download_file import get_phantom_img, get_material_item
 from ..utils.image import get_square_weapon, get_square_weapon_path, get_attribute_effect, pil_to_b64, img_to_b64
 
 TEXTURE2D_PATH = Path(__file__).parents[1] / "utils" / "texture2d"
@@ -76,9 +76,8 @@ async def _prepare_weapon_context(weapon_id: str, weapon_model: WeaponModel) -> 
     # 获取突破材料
     materials = []
     for material_id in weapon_model.get_ascensions_max_list():
-        material_img = await get_material_img(material_id)
-        if material_img:
-            materials.append(pil_to_b64(material_img, quality=75))
+        name, img = get_material_item(material_id)
+        materials.append({"name": name, "icon": pil_to_b64(img, quality=75) if img else ""})
 
     # 背景
     bg_path = TEXTURE2D_PATH / "bg6.jpg"

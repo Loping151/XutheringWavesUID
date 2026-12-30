@@ -205,6 +205,10 @@
             border-bottom: 1px solid rgba(255,255,255,0.1);
         }
 
+        .materials ~ .right-col .header {
+            min-height: 236px;
+        }
+
         .header-top {
             display: flex;
             align-items: flex-start;
@@ -287,50 +291,53 @@
         }
 
         
-        .materials-card {
-            background: rgba(0,0,0,0.3);
-            border: 1px solid var(--card-border);
-            border-radius: 12px;
-            padding: 18px 20px;
+        .materials {
+            position: absolute;
+            top: 0;
+            right: 84px;
             display: flex;
-            flex-direction: column;
-            align-items: flex-end;
+            font-size: 28px;
+            gap: 14px;
+            z-index: 3;
         }
 
-        .materials-title {
-            font-size: 18px;
-            font-weight: bold;
-            color: var(--text-sub);
-            margin-bottom: 12px;
+        .material {
+            width: 90px;
         }
 
-        .materials-grid {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .materials-card .material-item {
-            width: 72px;
-            height: 72px;
-            
-            padding: 0; 
-            border-radius: 10px;
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
-            position: relative;
-            overflow: hidden; 
-        }
-        
-        .materials-card .material-icon {
-            width: 100%;
-            height: 100%;
-            
-            object-fit: cover; 
+        .material span {
             display: block;
+            margin-left: 44px;
+            padding-left: 9px;
+            border-left: 2px solid var(--main-color);
+            writing-mode: vertical-rl;
+            padding-top: 16px;
+            padding-bottom: 8px;
+            font-weight: bold;
+            line-height: 1.2;
+            letter-spacing: 1px;
+            white-space: nowrap;
+            text-orientation: upright;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.9);
         }
 
-        
+        .material:nth-child(2) span {
+            padding-top: 44px;
+        }
+
+        .material:nth-child(3) span {
+            padding-top: 80px;
+        }
+
+        .material img {
+            display: block;
+            width: 80px;
+            height: 80px;
+            margin-left: 5px;
+            object-fit: contain;
+            filter: drop-shadow(0 8px 10px rgba(0,0,0,0.8));
+        }
+
         .detail-card {
             background: var(--card-bg);
             border: 1px solid var(--card-border);
@@ -425,6 +432,16 @@
     <div class="container">
         <div class="overlay"></div>
         <div class="content">
+            {% if materials %}
+            <div class="materials">
+                {% for mat in materials %}
+                <div class="material">
+                    <span>{{ mat.name }}</span>
+                    {% if mat.icon %}<img src="{{ mat.icon }}">{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
             <div class="left-col">
                 <div class="item-icon-card">
                     {% if icon %}
@@ -479,18 +496,6 @@
                             </div>
                         </div>
 
-                        {% if materials %}
-                        <div class="materials-card">
-                            <div class="materials-title">突破材料</div>
-                            <div class="materials-grid">
-                                {% for mat in materials %}
-                                <div class="material-item">
-                                    <img src="{{ mat }}" class="material-icon">
-                                </div>
-                                {% endfor %}
-                            </div>
-                        </div>
-                        {% endif %}
                     </div>
                 </div>
 
@@ -536,5 +541,27 @@
         </div>
         {% endif %}
     </div>
+    {% if materials %}
+    <script>
+        window.onload = function () {
+            const name = document.querySelector('.item-name');
+            const limit = document.querySelector('.materials').getBoundingClientRect().left - 20;
+            name.style.whiteSpace = 'nowrap';
+            name.style.width = 'fit-content';
+            let nameSize = 72;
+            while (name.getBoundingClientRect().right > limit && nameSize > 40) {
+                nameSize -= 1;
+                name.style.fontSize = nameSize + 'px';
+            }
+            const materials = document.querySelector('.materials');
+            const bottom = document.querySelector('.header').getBoundingClientRect().bottom;
+            let fontSize = 28;
+            while (materials.getBoundingClientRect().bottom > bottom && fontSize > 18) {
+                fontSize -= 1;
+                materials.style.fontSize = fontSize + 'px';
+            }
+        }
+    </script>
+    {% endif %}
 </body>
 </html>
