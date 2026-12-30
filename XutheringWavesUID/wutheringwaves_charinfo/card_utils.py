@@ -1,5 +1,7 @@
 import os
+import re
 import ssl
+import base64
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
@@ -144,16 +146,16 @@ def _relative_to_main(path: Path) -> str:
         return str(path)
 
 
+_INLINE_IMAGE = re.compile(r"base64://|data:image/[\w.+-]+;base64,")
+
+
 async def get_image(ev: Event) -> List[str]:
     res = []
     for content in ev.content:
-        if content.type == "img" and content.data and isinstance(content.data, str) and content.data.startswith("http"):
-            res.append(content.data)
-        elif (
-            content.type == "image"
-            and content.data
+        if (
+            content.type in ("img", "image")
             and isinstance(content.data, str)
-            and content.data.startswith("http")
+            and (content.data.startswith("http") or _INLINE_IMAGE.match(content.data))
         ):
             res.append(content.data)
 
@@ -164,6 +166,9 @@ async def get_image(ev: Event) -> List[str]:
 
 async def _fetch_image_bytes(url: str) -> Optional[bytes]:
     try:
+        inline = _INLINE_IMAGE.match(url)
+        if inline:
+            return base64.b64decode(url[inline.end() :])
         if httpx.__version__ >= "0.28.0":
             ssl_context = ssl.create_default_context()
             ssl_context.set_ciphers("DEFAULT")
@@ -173,9 +178,11 @@ async def _fetch_image_bytes(url: str) -> Optional[bytes]:
             async with httpx.AsyncClient() as client:
                 res = await client.get(url)
         if res.status_code != 200:
+            logger.warning(f"[鸣潮·卡片工具] 获取图片失败: {res.status_code}")
             return None
         return res.content
-    except Exception:
+    except Exception as e:
+        logger.warning(f"[鸣潮·卡片工具] 获取图片失败: {e}")
         return None
 
 

@@ -1,43 +1,39 @@
-import asyncio
-import base64
 import os
 import re
-import shutil
-import ssl
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from io import BytesIO
+import shutil
+import asyncio
 from pathlib import Path
 from typing import List, Optional, Set, Tuple
-from uuid import uuid4
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
-import httpx
+from PIL import Image
+
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Event
-from PIL import Image
 
 from ..utils.image import compress_to_webp
 from ..utils.image_meta import delete_image_meta, move_image_meta
+from ..wutheringwaves_config import WutheringWavesConfig
 from ..utils.name_convert import easy_id_to_name
 from ..utils.resource.RESOURCE_PATH import CUSTOM_CARD_PATH, CUSTOM_ORB_PATH
-from ..wutheringwaves_config import WutheringWavesConfig
 from . import card_hash_index
 from .card_hash_index import compute_hash as get_hash_id
 from .card_utils import (
+    _fetch_image_bytes,
+    _one_card_img,
     CUSTOM_PATH_MAP,
     CUSTOM_PATH_NAME_MAP,
-    ORB_BLOCK_THRESHOLD,
-    _one_card_img,
+    cv2 as _cv2,
     delete_orb_cache,
     duplicates_for_single,
     find_duplicates_for_new_images,
     get_char_id_and_name,
+    get_image,
     get_orb_dir_for_char,
+    ORB_BLOCK_THRESHOLD,
     update_orb_cache,
-)
-from .card_utils import (
-    cv2 as _cv2,
 )
 
 # 与待审核图比对的阈值, 同 panel_editor.routes._PENDING_DUP_THRESHOLD
@@ -54,16 +50,17 @@ def check_image_dimensions(temp_path: Path, target_type: str, index: int) -> Opt
                 return f"第{index}张图片尺寸错误，背景图需要横版图片（高 ≤ 宽），可能想上传：面板图"
     except Exception as e:
         logger.warning(f"[鸣潮·卡片上传] 检查图片尺寸失败: {e}")
+        return f"第{index}张图片无法识别"
     return None
 
 
 def collect_blocked_duplicates(
-    temp_dir: Path, new_images: List[Path], positions: list[int] | None = None
+    temp_dir: Path, new_images: List[Path], indexes: List[int]
 ) -> Tuple[List[str], Set[Path]]:
     dup_map = find_duplicates_for_new_images(temp_dir, new_images)
     block_msgs: List[str] = []
     blocked_paths: Set[Path] = set()
-    for index, new_path in enumerate(new_images, start=1):
+    for index, new_path in zip(indexes, new_images):
         dup_list = dup_map.get(new_path)
         if not dup_list:
             continue
@@ -71,8 +68,7 @@ def collect_blocked_duplicates(
         top_path, top_sim = dup_list[0]
         top_id = get_hash_id(top_path.name)
         if top_sim >= ORB_BLOCK_THRESHOLD:
-            number = positions[index - 1] if positions else index
-            block_msgs.append(f"第{number}张和已有id {top_id} 重复")
+            block_msgs.append(f"第{index}张和已有id {top_id} 重复")
             blocked_paths.add(new_path)
     return block_msgs, blocked_paths
 
@@ -81,6 +77,7 @@ def collect_pending_duplicates(
     target_type: str,
     char_id: str,
     new_images: List[Path],
+    indexes: List[int],
     skip: Optional[Set[Path]] = None,
 ) -> Tuple[List[str], Set[Path]]:
     """与待审核区比对, 命中即拦; 同一张图不必重复转交主人。
@@ -99,7 +96,7 @@ def collect_pending_duplicates(
 
     block_msgs: List[str] = []
     blocked_paths: Set[Path] = set()
-    for index, new_path in enumerate(new_images, start=1):
+    for index, new_path in zip(indexes, new_images):
         if skip and new_path in skip:
             continue
         dup_list = duplicates_for_single(
@@ -109,70 +106,6 @@ def collect_pending_duplicates(
             block_msgs.append(f"第{index}张已在待审核队列中")
             blocked_paths.add(new_path)
     return block_msgs, blocked_paths
-
-
-_MAX_BYTES = 20 * 1024 * 1024
-_MAX_PIXELS = 40_000_000
-_INLINE = re.compile(r"base64://|data:image/[a-z0-9.+-]+;base64,", re.IGNORECASE)
-_EXTENSIONS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
-
-
-def _upload_sources(ev: Event) -> list[str]:
-    sources = [
-        part.data
-        for part in ev.content
-        if part.type in ("image", "img") and isinstance(part.data, str) and part.data
-    ]
-    if not sources and isinstance(ev.image, str) and ev.image:
-        sources.append(ev.image)
-    return sources
-
-
-async def _read_upload(source: str) -> bytes:
-    prefix = _INLINE.match(source)
-    if prefix:
-        if len(source) - prefix.end() > 4 * ((_MAX_BYTES + 2) // 3):
-            raise OverflowError
-        raw = base64.b64decode(source[prefix.end():], validate=True)
-        if len(raw) > _MAX_BYTES:
-            raise OverflowError
-        return raw
-    if not source.startswith(("https://", "http://")):
-        raise ValueError
-    context = ssl.create_default_context()
-    context.set_ciphers("DEFAULT")
-    async with (
-        httpx.AsyncClient(verify=context) as client,
-        client.stream("GET", source) as response,
-    ):
-        response.raise_for_status()
-        data = bytearray()
-        async for chunk in response.aiter_bytes(65536):
-            if len(data) + len(chunk) > _MAX_BYTES:
-                raise OverflowError
-            data.extend(chunk)
-        return bytes(data)
-
-
-def _save_upload(raw: bytes, directory: Path, char_id: str) -> Path:
-    with Image.open(BytesIO(raw), formats=list(_EXTENSIONS)) as image:
-        if image.width * image.height > _MAX_PIXELS:
-            raise OverflowError
-        if min(image.size) * 560 < max(image.size):
-            raise ValueError
-        extension = _EXTENSIONS[image.format]
-        image.verify()
-    with Image.open(BytesIO(raw)) as image:
-        image.load()
-    path = directory / f"{char_id}_{time.time_ns()}_{uuid4().hex}{extension}"
-    with path.open("xb") as output:
-        try:
-            output.write(raw)
-            output.flush()
-        except OSError:
-            path.unlink(missing_ok=True)
-            raise
-    return path
 
 
 async def upload_custom_card(
@@ -185,7 +118,7 @@ async def upload_custom_card(
     at_sender = True if ev.group_id else False
     type_label = CUSTOM_PATH_NAME_MAP.get(target_type, target_type)
 
-    upload_images = _upload_sources(ev)
+    upload_images = await get_image(ev)
     if not upload_images:
         msg = f"[鸣潮] 上传角色{type_label}图失败\n请同时发送图片及其命令\n支持上传的图片类型：面板图/体力图/背景图"
         return await bot.send(
@@ -201,51 +134,47 @@ async def upload_custom_card(
     temp_dir.mkdir(parents=True, exist_ok=True)
 
     new_images = []
-    positions = []
-    failures = []
-    for index, source in enumerate(upload_images, start=1):
-        try:
-            raw = await _read_upload(source)
-            path = await asyncio.to_thread(_save_upload, raw, temp_dir, char_id)
-            error = check_image_dimensions(path, target_type, index)
-            if error:
-                path.unlink()
-                failures.append(error)
-                continue
-            new_images.append(path)
-            positions.append(index)
-        except (OverflowError, Image.DecompressionBombError):
-            failures.append(f"第{index}张超过限制（20 MiB 或 4000 万像素）")
-        except (httpx.HTTPError, httpx.InvalidURL):
-            failures.append(f"第{index}张下载失败")
-        except (ValueError, OSError, SyntaxError, EOFError) as exc:
-            logger.warning(f"[鸣潮·卡片上传] 第{index}张处理失败: {type(exc).__name__}")
-            failures.append(f"第{index}张图片损坏、格式不支持或无法保存")
+    indexes = []
+    fail_msgs = []
+    for index, upload_image in enumerate(upload_images, start=1):
+        image_bytes = await _fetch_image_bytes(upload_image)
+        if not image_bytes:
+            fail_msgs.append(f"第{index}张图片下载失败")
+            continue
+
+        temp_path = temp_dir / f"{char_id}_{int(time.time() * 1000)}_{index}.jpg"
+        temp_path.write_bytes(image_bytes)
+        err_msg = check_image_dimensions(temp_path, target_type, index)
+        if err_msg:
+            fail_msgs.append(err_msg)
+            temp_path.unlink()
+            continue
+
+        new_images.append(temp_path)
+        indexes.append(index)
 
     if new_images and not is_force:
-        block_msgs, blocked_paths = collect_blocked_duplicates(temp_dir, new_images, positions)
+        block_msgs, blocked_paths = collect_blocked_duplicates(temp_dir, new_images, indexes)
         if block_msgs:
-            failures.append("疑似重复：" + "；".join(block_msgs) + "，请使用强制上传继续上传")
-            for path in blocked_paths:
-                path.unlink(missing_ok=True)
-                delete_orb_cache(path)
-            new_images = [path for path in new_images if path not in blocked_paths]
+            for img_path in blocked_paths:
+                img_path.unlink(missing_ok=True)
+                delete_orb_cache(img_path)
+            new_images = [p for p in new_images if p not in blocked_paths]
+            fail_msgs.append(f"疑似重复：{'；'.join(block_msgs)}，请使用强制上传继续上传")
 
     success_ids = []
-    for path in new_images:
-        update_orb_cache(path)
-        card_hash_index.add(target_type, char_id, path)
-        success_ids.append(get_hash_id(path.name))
+    for img_path in new_images:
+        update_orb_cache(img_path)
+        card_hash_index.add(target_type, char_id, img_path)
+        success_ids.append(get_hash_id(img_path.name))
 
-    result = "成功" if success_ids else "失败"
-    if success_ids and failures:
-        result = "部分成功"
+    result = "失败" if not success_ids else "部分成功" if fail_msgs else "成功"
     msg = f"[鸣潮]【{char}】上传{type_label}图{result}！"
     if success_ids:
-        msg += f" 上传成功id: {', '.join(success_ids)}"
-    if failures:
-        msg += "\n" + "\n".join(failures)
-    return await bot.send((" " if at_sender else "") + msg, at_sender)
+        msg = f"{msg} 上传成功id: {', '.join(success_ids)}"
+    if fail_msgs:
+        msg = "\n".join([msg, *fail_msgs])
+    await bot.send((" " if at_sender else "") + msg, at_sender)
 
 
 async def get_custom_card_list(bot: Bot, ev: Event, char: str, target_type: str = "card"):

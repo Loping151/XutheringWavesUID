@@ -406,12 +406,13 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
 
     image_bytes: list = []
     new_images: list = []
+    indexes: list = []
     size_check_failed: list = []
     try:
         for index, url in enumerate(images, start=1):
             b = await _fetch_image_bytes(url)
             if not b:
-                logger.warning(f"[鸣潮·上传审核] 图片下载失败: {url}")
+                logger.warning(f"[鸣潮·上传审核] 第{index}张图片下载失败")
                 continue
             temp_path = temp_dir / f"{char_id}_{int(time.time() * 1000)}_{index}.jpg"
             try:
@@ -428,15 +429,16 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
 
             image_bytes.append(b)
             new_images.append(temp_path)
+            indexes.append(index)
 
         if not new_images:
             if size_check_failed:
                 return await bot.send("[鸣潮] 上传失败！\n" + "\n".join(size_check_failed))
             return await bot.send("[鸣潮] 上传图片下载失败，请稍后重试")
 
-        block_msgs, blocked_paths = collect_blocked_duplicates(temp_dir, new_images)
+        block_msgs, blocked_paths = collect_blocked_duplicates(temp_dir, new_images, indexes)
         pending_msgs, pending_blocked = collect_pending_duplicates(
-            target_type, char_id, new_images, skip=blocked_paths
+            target_type, char_id, new_images, indexes, skip=blocked_paths
         )
         block_msgs += pending_msgs
         blocked_paths |= pending_blocked
