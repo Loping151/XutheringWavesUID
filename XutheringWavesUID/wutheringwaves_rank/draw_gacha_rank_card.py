@@ -1,6 +1,5 @@
 import time
 import asyncio
-from dataclasses import dataclass
 from typing import Dict, List, Tuple, Union, Optional
 from pathlib import Path
 
@@ -43,36 +42,18 @@ from ..wutheringwaves_gachalog.draw_gachalogs import get_gacha_stats
 
 TEXT_PATH = Path(__file__).parent / "texture2d"
 GACHA_GREEN = (90, 220, 120)
+LIMITED_POOLS = ("精准调谐", "联动唤取", "忆旅唤取", "新旅唤取")
 
 
-# 与抽卡分析页 POOL_LIMITED 保持一致，不含常驻和新手池。
-_LIMITED_POOLS = ("精准调谐", "联动唤取", "忆旅唤取", "新旅唤取")
-
-
-@dataclass
-class _LimitedStats:
-    total: int = 0
-    gold: int = 0
-    up: int = 0
-    pulls_to_gold: int = 0
-
-    @property
-    def average(self) -> float:
-        # 无 UP 时沿用每金均抽展示。
-        count = self.up or self.gold
-        return self.pulls_to_gold / count if count else 0
-
-
-def _limited_stats(stats: dict, kind: str) -> _LimitedStats:
-    result = _LimitedStats()
-    for suffix in _LIMITED_POOLS:
-        pool = stats.get(kind + suffix, {})
-        result.total += pool.get("total", 0)
-        result.gold += pool.get("rank_s_count", 0)
-        result.up += pool.get("up_count", 0)
-        # 逐金累加可保留歪金抽数，未出金的垫抽只计入总抽数。
-        result.pulls_to_gold += sum(pool.get("r_num", []))
-    return result
+def _sum_limited_pools(stats: dict, kind: str) -> Tuple[int, int, int, int]:
+    """合并角色或武器的限定池，返回总抽数、金数、UP金数、已出金抽数"""
+    pools = [stats.get(f"{kind}{name}", {}) for name in LIMITED_POOLS]
+    return (
+        sum(pool.get("total", 0) for pool in pools),
+        sum(pool.get("rank_s_count", 0) for pool in pools),
+        sum(pool.get("up_count", 0) for pool in pools),
+        sum(sum(pool.get("r_num", [])) for pool in pools),
+    )
 
 
 class GachaRankCard:
@@ -82,20 +63,18 @@ class GachaRankCard:
         self.user_id = user_id
         self.uid = uid
         self.stats = stats
-        char = _limited_stats(stats, "角色")
-        weapon = _limited_stats(stats, "武器")
-        self.char_avg = char.average
-        self.weapon_avg = weapon.average
-        self.total_count = char.total + weapon.total
-        self.char_gold = char.gold
-        self.weapon_gold = weapon.gold
+        # 金数含歪到常驻，仅展示用；加权按每UP期望抽数(角色81/武器54)计
+        char_total, self.char_gold, self.char_up, char_pulls = _sum_limited_pools(stats, "角色")
+        weapon_total, self.weapon_gold, self.weapon_up, weapon_pulls = _sum_limited_pools(stats, "武器")
+
+        self.char_avg = char_pulls / (self.char_up or self.char_gold or 1)
+        self.weapon_avg = weapon_pulls / (self.weapon_up or self.weapon_gold or 1)
+        self.total_count = char_total + weapon_total
         self.gold_total = self.char_gold + self.weapon_gold
-        self.char_up = char.up
-        self.weapon_up = weapon.up
 
         denominator = 81 * self.char_up + 54 * self.weapon_up
         if denominator > 0:
-            self.weighted = (char.pulls_to_gold + weapon.pulls_to_gold) / denominator * 100
+            self.weighted = (char_pulls + weapon_pulls) / denominator * 100
         else:
             self.weighted = 1000
 
@@ -181,7 +160,7 @@ async def draw_gacha_rank_card(bot, ev: Event) -> Union[str, bytes]:
         msg = []
         if below_count:
             msg.append(f"[鸣潮] 群【{ev.group_id}】暂无满足条件的抽卡排行数据")
-            msg.append(f"已有{below_count}位玩家导入抽卡记录，但总抽数均未达到阈值{min_pull}（当前最高{below_max}）")
+            msg.append(f"已有{below_count}位玩家导入抽卡记录，但限定池总抽数均未达到阈值{min_pull}（当前最高{below_max}）")
             msg.append(f"群管理可使用【{PREFIX}设置抽卡条件{below_max}】调整本群阈值")
         else:
             msg.append(f"[鸣潮] 群【{ev.group_id}】暂无抽卡排行数据")
@@ -271,7 +250,7 @@ def _compose_gacha_rank(rankInfoList_display, results, self_uid, min_pull, activ
         "lm",
     )
     text_bar_draw.text(
-        (185, 85), "2. 加权 = 已出金抽数×100 / (角色UP数×81 + 武器UP数×54)，100 为欧非分界", SPECIAL_GOLD, waves_font_20, "lm"
+        (185, 85), "2. 加权抽数 = 出金抽数 / (角色UP数×81 + 武器UP数×54)，欧非分界线为 100", SPECIAL_GOLD, waves_font_20, "lm"
     )
 
     card_img.alpha_composite(text_bar_img, (0, header_height))
