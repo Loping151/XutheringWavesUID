@@ -1,5 +1,6 @@
 import time
 import asyncio
+from dataclasses import dataclass
 from typing import Dict, List, Tuple, Union, Optional
 from pathlib import Path
 
@@ -44,6 +45,36 @@ TEXT_PATH = Path(__file__).parent / "texture2d"
 GACHA_GREEN = (90, 220, 120)
 
 
+# 与抽卡分析页 POOL_LIMITED 保持一致，不含常驻和新手池。
+_LIMITED_POOLS = ("精准调谐", "联动唤取", "忆旅唤取", "新旅唤取")
+
+
+@dataclass
+class _LimitedStats:
+    total: int = 0
+    gold: int = 0
+    up: int = 0
+    pulls_to_gold: int = 0
+
+    @property
+    def average(self) -> float:
+        # 无 UP 时沿用每金均抽展示。
+        count = self.up or self.gold
+        return self.pulls_to_gold / count if count else 0
+
+
+def _limited_stats(stats: dict, kind: str) -> _LimitedStats:
+    result = _LimitedStats()
+    for suffix in _LIMITED_POOLS:
+        pool = stats.get(kind + suffix, {})
+        result.total += pool.get("total", 0)
+        result.gold += pool.get("rank_s_count", 0)
+        result.up += pool.get("up_count", 0)
+        # 逐金累加可保留歪金抽数，未出金的垫抽只计入总抽数。
+        result.pulls_to_gold += sum(pool.get("r_num", []))
+    return result
+
+
 class GachaRankCard:
     """抽卡排行卡片信息"""
 
@@ -51,29 +82,20 @@ class GachaRankCard:
         self.user_id = user_id
         self.uid = uid
         self.stats = stats
-        # 获取角色和武器的抽数
-        char_pool = stats.get("角色精准调谐", {})
-        weapon_pool = stats.get("武器精准调谐", {})
-
-        # 平均抽数
-        self.char_avg = char_pool.get("avg_up", 0) or char_pool.get("avg", 0)
-        self.weapon_avg = weapon_pool.get("avg_up", 0) or weapon_pool.get("avg", 0)
-
-        # 总抽数
-        self.total_count = char_pool.get("total", 0) + weapon_pool.get("total", 0)
-
-        # 角色/武器金数（含歪到常驻，仅展示用）
-        self.char_gold = char_pool.get("char_gold", 0)
-        self.weapon_gold = weapon_pool.get("weapon_gold", 0)
+        char = _limited_stats(stats, "角色")
+        weapon = _limited_stats(stats, "武器")
+        self.char_avg = char.average
+        self.weapon_avg = weapon.average
+        self.total_count = char.total + weapon.total
+        self.char_gold = char.gold
+        self.weapon_gold = weapon.gold
         self.gold_total = self.char_gold + self.weapon_gold
-
-        # 限定金数（UP金），加权按每UP期望抽数(角色81/武器54)计
-        self.char_up = char_pool.get("up_count", 0)
-        self.weapon_up = weapon_pool.get("up_count", 0)
+        self.char_up = char.up
+        self.weapon_up = weapon.up
 
         denominator = 81 * self.char_up + 54 * self.weapon_up
         if denominator > 0:
-            self.weighted = (self.char_avg * self.char_up + self.weapon_avg * self.weapon_up) / denominator * 100
+            self.weighted = (char.pulls_to_gold + weapon.pulls_to_gold) / denominator * 100
         else:
             self.weighted = 1000
 
@@ -243,13 +265,13 @@ def _compose_gacha_rank(rankInfoList_display, results, self_uid, min_pull, activ
     text_bar_draw.text((40, 60), "排行说明", (150, 150, 150), waves_font_28, "lm")
     text_bar_draw.text(
         (185, 50),
-        f"1. 仅显示导入总抽数≥{min_pull}且近期活跃的玩家（至少为前6个月的连续记录）" if active_filter else f"1. 仅显示导入总抽数≥{min_pull}的玩家（至少为前6个月的连续记录）",
+        f"1. 仅显示限定池总抽数≥{min_pull}且近期活跃的玩家（至少为前6个月的连续记录）" if active_filter else f"1. 仅显示限定池总抽数≥{min_pull}的玩家（至少为前6个月的连续记录）",
         SPECIAL_GOLD,
         waves_font_20,
         "lm",
     )
     text_bar_draw.text(
-        (185, 85), "2. 加权抽数 = 实际抽数 / (角色数×81 + 武器数×54)，欧非分界线为 100", SPECIAL_GOLD, waves_font_20, "lm"
+        (185, 85), "2. 加权 = 已出金抽数×100 / (角色UP数×81 + 武器UP数×54)，100 为欧非分界", SPECIAL_GOLD, waves_font_20, "lm"
     )
 
     card_img.alpha_composite(text_bar_img, (0, header_height))
