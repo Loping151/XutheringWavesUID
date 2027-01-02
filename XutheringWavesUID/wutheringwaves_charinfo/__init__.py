@@ -585,7 +585,7 @@ async def _forward_upload_to_master(bot: Bot, ev: Event):
     to_ai="""从库街区**强制刷新**全部角色面板数据。
 
 ⚠️ 这是有 API 调用副作用的写操作（会更新本地数据库）。当用户问「刷新面板 / 更新面板 / 强制刷新」时调用。
-需绑定 cookie。完成后会自动展示更新最大的角色面板。
+需绑定 cookie。完成后能猜到用户想看的角色时会附上该角色面板。
 
 如果用户只想看面板**不需要刷新**，应该用 search_knowledge 或 `角色面板` 命令。
 
@@ -620,25 +620,22 @@ async def _send_card_info(bot: Bot, ev: Event, _ru):
     uid, user_id = _ru
 
     buttons = []
-    msg, num_updated, top_improver = await draw_refresh_char_detail_img(bot, ev, user_id, uid, buttons)
+    msg, num_updated, guess_char = await draw_refresh_char_detail_img(bot, ev, user_id, uid, buttons)
     if isinstance(msg, str) or isinstance(msg, bytes):
         await bot.send_option(msg, buttons)
 
     if (
-        top_improver
+        guess_char
         and isinstance(msg, bytes)
         and WutheringWavesConfig.get_config("AutoSendCharAfterRefresh").data
     ):
-        char_name = display_char_name(top_improver["roleId"], top_improver["roleName"])
-        delta = top_improver["delta"]
-        old_score = top_improver["old"]
-        new_score = top_improver["new"]
+        char_name = display_char_name(guess_char["roleId"], guess_char["roleName"])
         tip = (
             f"[鸣潮] 你可能想查询【{PREFIX}{char_name}面板】，已执行该指令"
         )
-        prev = top_improver["prev"]
+        prev = RoleDetailData(**guess_char["prev"]) if guess_char["prev"] else None
         im = await draw_char_detail_img(
-            ev, uid, char_name, user_id, prev_detail=RoleDetailData(**prev) if prev else None
+            ev, uid, char_name, user_id, prev_detail=prev if _has_phantom(prev) else None
         )
         if isinstance(im, str):
             await bot.send(_append_advice(ev, f"{tip}\n{im}"))
@@ -703,7 +700,7 @@ async def _send_one_char_detail(bot: Bot, ev: Event):
 
     buttons = []
     is_diff = refresh_behavior == "concat_diff" and old_detail is not None
-    msg, num_updated, _top_improver = await draw_refresh_char_detail_img(
+    msg, num_updated, _ = await draw_refresh_char_detail_img(
         bot, ev, user_id, uid, buttons, refresh_type, skip_img_on_update=is_diff
     )
 

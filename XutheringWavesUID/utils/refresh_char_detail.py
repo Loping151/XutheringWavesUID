@@ -1,8 +1,9 @@
 import re
 import json
+import time
 import asyncio
 import contextlib
-from typing import Dict, List, Union, Optional
+from typing import Set, Dict, List, Union, Optional
 
 import aiofiles
 
@@ -15,6 +16,7 @@ from .custom_weight import builtin_only, activate
 from .util import get_hide_uid_pref, get_version, hide_uid, resolve_hide_uid
 from .api.model import RoleList, AccountBaseInfo, OwnedRoleInfoResponse
 from .waves_api import waves_api
+from .damage.abstract import WavesCharRegister
 from .resource.constant import SPECIAL_CHAR_INT_ALL, SPECIAL_CHAR_RANK_MAP
 from .error_reply import WAVES_CODE_101, WAVES_CODE_102
 from .queues.const import QUEUE_SCORE_RANK
@@ -24,7 +26,7 @@ from ..wutheringwaves_config import PREFIX, WutheringWavesConfig
 from .resource.RESOURCE_PATH import PLAYER_PATH, CACHE_PATH
 from .char_info_utils import get_all_roleid_detail_info_int
 from .player_store import read_player_json, write_player_json, player_json_exists
-from .char_state import record_refresh_batch, bump_single_refresh, mark_owned_checked
+from .char_state import load_state, record_refresh_batch, bump_single_refresh, mark_owned_checked
 from .api.model import AccountBaseInfo as _AccountBaseInfo
 
 _BG_TASKS: set = set()
@@ -233,6 +235,60 @@ async def send_card(
         uploads.append(task)
 
 
+# 猜想看的角色: 声骸分 + 本版本新角色 + 有变化 + 最近看过, 总分够高且领先第二名够多才猜
+GUESS_DEBUT = 60
+GUESS_CHANGED = 60
+GUESS_RECENT = (50, 20, 20, 20)
+GUESS_JUST_VIEWED = 50
+GUESS_FLOOR = 210
+GUESS_LEAD = 60
+
+
+def _debut_chars() -> Set[int]:
+    """最新版本上线的角色"""
+    versions = {
+        char_id: tuple(int(v) for v in clz.version.split("."))
+        for char_id, clz in WavesCharRegister._id_cls_map.items()
+        if clz.version
+    }
+    latest = max(versions.values(), default=None)
+    return {char_id for char_id, version in versions.items() if version == latest}
+
+
+async def _guess_char(uid: str, waves_char_rank: List[WavesCharRank], refresh_update: Dict, refresh_prev: Dict):
+    """全量刷新后猜用户想看的角色, 把握不够返回 None"""
+    from ..wutheringwaves_rank.draw_rank_list_card import load_char_list_data
+
+    old_scores = await load_char_list_data(uid) or {}
+    chars = (await load_state(uid) or {}).get("chars", {})
+    views = {char_id: rec["last_view_at"] for char_id, rec in chars.items() if rec.get("last_view_at")}
+    recent = dict(zip(sorted(views, key=views.get, reverse=True), GUESS_RECENT))
+    debut = _debut_chars()
+    candidates = []
+    for cr in waves_char_rank:
+        if cr.roleId in SPECIAL_CHAR_INT_ALL or cr.roleId not in refresh_update:
+            continue
+        phantoms = (refresh_update[cr.roleId].get("phantomData") or {}).get("equipPhantomList") or []
+        if sum(map(bool, phantoms)) < (1 if cr.roleId in debut else 5):
+            continue
+        char_id = str(cr.roleId)
+        prev = refresh_prev.get(cr.roleId)
+        weight = cr.score + recent.get(char_id, 0)
+        if cr.roleId in debut:
+            weight += GUESS_DEBUT
+        if prev is None or cr.score != old_scores.get(char_id):
+            weight += GUESS_CHANGED
+        if time.time() - views.get(char_id, 0) < 3600:
+            weight += GUESS_JUST_VIEWED
+        candidates.append((weight, {"roleId": cr.roleId, "roleName": cr.roleName, "prev": prev}))
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    if not candidates or candidates[0][0] < GUESS_FLOOR:
+        return None
+    if len(candidates) > 1 and candidates[0][0] - candidates[1][0] < GUESS_LEAD:
+        return None
+    return candidates[0][1]
+
+
 async def save_card_info(
     uid: str,
     waves_data: List,
@@ -326,60 +382,14 @@ async def save_card_info(
     with builtin_only():
         waves_char_rank = await get_waves_char_rank(uid, list(refresh_update.values()), True)
 
-    # 候选门槛: 不在漂泊者列表、本次确有变更、有旧分、旧分>140、
-    #   跨档 / 单角色刷新 delta∈(0,50) ; 否则 delta∈(3,50)
-    # 选取: 优先跨越档位 (210 > 195 > 175) 的角色; 同档位中挑 new 最高
-    # 一次刷了 >=20 个角色, 不再提示 top_improver(全量刷新场景)
-    TIER_THRESHOLDS = (210.0, 195.0, 175.0)
-    top_improver = None
-    if waves_char_rank and refresh_update and len(refresh_update) < 20:
-        from ..wutheringwaves_rank.draw_rank_list_card import load_char_list_data
-        old_scores = await load_char_list_data(uid) or {}
-        single_char = len(refresh_update) == 1
-        candidates = []
-        for cr in waves_char_rank:
-            if cr.roleId in SPECIAL_CHAR_INT_ALL:
-                continue
-            if cr.roleId not in refresh_update:
-                continue
-            old_raw = old_scores.get(str(cr.roleId))
-            if old_raw is None:
-                continue
-            try:
-                old = float(old_raw)
-                new = float(cr.score or 0)
-            except (TypeError, ValueError):
-                continue
-            if old <= 140:
-                continue
-            delta = new - old
-            crossed_tier = any(new >= tier > old for tier in TIER_THRESHOLDS)
-            lo, hi = (0, 50) if (crossed_tier or single_char) else (3, 50)
-            if not (lo < delta < hi):
-                continue
-            candidates.append({
-                "roleId": cr.roleId,
-                "roleName": cr.roleName,
-                "old": old,
-                "new": new,
-                "delta": delta,
-                "prev": refresh_prev.get(cr.roleId),
-            })
-
-        def _priority(c):
-            for idx, tier in enumerate(TIER_THRESHOLDS):
-                if c["new"] >= tier > c["old"]:
-                    return (len(TIER_THRESHOLDS) - idx, c["new"])
-            return (0, c["new"])
-        if candidates:
-            top_improver = max(candidates, key=_priority)
+    guess_char = await _guess_char(uid, waves_char_rank or [], refresh_update, refresh_prev)
 
     await save_char_list_cache(uid, waves_char_rank)
 
     if waves_map:
         waves_map["refresh_update"] = refresh_update
         waves_map["refresh_unchanged"] = refresh_unchanged
-        waves_map["top_improver"] = top_improver
+        waves_map["guess_char"] = guess_char
 
 
 async def save_char_list_cache(uid: str, waves_char_rank: Optional[List[WavesCharRank]]):

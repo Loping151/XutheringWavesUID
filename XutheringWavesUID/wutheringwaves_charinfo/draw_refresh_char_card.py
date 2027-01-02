@@ -265,7 +265,7 @@ async def _draw_refresh_char_detail_img(
         if time_stamp > 0:
             return get_refresh_interval_notify(time_stamp, is_single_refresh), 0, None
 
-    waves_map = {"refresh_update": {}, "refresh_unchanged": {}, "top_improver": None}
+    waves_map = {"refresh_update": {}, "refresh_unchanged": {}, "guess_char": None}
     waves_datas = None
     if is_view:
         info, _, self_ck = await base_info_cache.load_account_context(uid, user_id, ev.bot_id)
@@ -302,7 +302,7 @@ async def _draw_refresh_char_detail_img(
         waves_map = {
             "refresh_update": {},
             "refresh_unchanged": {i.role.roleId: i.model_dump() for i in all_waves_datas},
-            "top_improver": None,
+            "guess_char": None,
         }
 
     role_detail_list = [
@@ -326,7 +326,7 @@ async def _draw_refresh_char_detail_img(
         img = await convert_img(img)
     if not is_view:
         set_cache_refresh_card(user_id, uid, is_single_refresh)
-    return img, role_update, waves_map.get("top_improver")
+    return img, role_update, waves_map.get("guess_char")
 
 
 async def _compose_refresh_img(
